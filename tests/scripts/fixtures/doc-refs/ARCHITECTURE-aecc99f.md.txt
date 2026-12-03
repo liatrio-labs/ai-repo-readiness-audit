@@ -1,0 +1,67 @@
+# Architecture
+
+## Overview
+
+This repo is a **skill package registry** — a collection of installable Claude Code skills for auditing and improving AI-native readiness of git repositories.
+
+## Skill packages
+
+Each top-level directory with a `SKILL.md` is one independently installable skill package:
+
+| Package | Purpose |
+| --- | --- |
+| `ai-readiness/` | Audits a repo against the Liatrio AI Native Repo Checklist (Sections 1–7, and ARM Sections 9–11) |
+| `ai-readiness-remediation/` | Works through audit findings interactively to fix Fail/Partial checks |
+
+Skills are installed to `~/.agents/skills/<name>/` and symlinked from `~/.claude/skills/<name>/`.
+
+## ai-readiness skill
+
+### Components
+
+- `SKILL.md` — entry point; describes when to use the skill and orchestrates the audit workflow
+- `scripts/audit.mjs` — deterministic facts-gathering script; reads the repo filesystem and git metadata, emits JSON to stdout
+- `scripts/render-report.mjs` — renders `docs/ai-native-audit.json` → `docs/ai-native-audit.html`, grouped by ARM phase and criterion
+- `scripts/deterministic-report.mjs` + `scripts/lib/deterministic.mjs` — script-only report: `final` verdicts scored, all other checks listed in `skipped[]`, written to `docs/ai-native-audit.deterministic.{json,html}` with `mode: "deterministic"`
+- `scripts/lib/` — fact-gathering modules (`inventory.mjs`, `agents-md.mjs`, `docs.mjs`, `skills.mjs`, `mcp.mjs`, `guardrails.mjs`, `security.mjs`, `ci-access.mjs`, `code-review.mjs`, `owners.mjs`, `sdd.mjs`, `markdown.mjs`, `utils.mjs`), plus `arm-phases.mjs` mapping check numbers to ARM criteria (a check may serve several) and the ARM-native fact modules `basecamp.mjs`, `wayfinding.mjs` and `tight-loops.mjs` (Sections 9–11)
+- `scripts/lib/verdicts.mjs` + `scripts/lib/verdicts/section-N.mjs` — **Verdicts**: per-section registries of check scorers that add a `verdicts` key (`status`, `evidence`, `remediation`, `confidence`, `inputs`) to the facts; contract in `references/04-verdicts.md`
+- `references/04-checks.md` — per-check rubrics loaded at scoring time
+- `references/checklist.md` — the canonical Liatrio AI Native Repo Checklist (source of truth)
+
+Flow: facts (`audit.mjs`) → verdicts (`final` copied, `candidate` confirmed) → LLM judges the remaining checks and writes the audit JSON.
+
+### Audit output schema
+
+```text
+docs/ai-native-audit.json
+  schema_version, generated_at, repo_root, target_commit, engine_commit,
+  scope, target_harnesses, is_monorepo
+  summary: { pass, partial, fail, na, narrative }
+  checks[]: { number, section, title, arm: { criterion, phase }, status, evidence, remediation }
+```
+
+`target_commit` is the audited repo's HEAD SHA; `engine_commit` is the git SHA of the tree containing `scripts/audit.mjs`. Both come from the facts script (`schema_version` 11+).
+
+Status values: `"Pass"` | `"Partial"` | `"Fail"` | `"N/A"`
+
+## ai-readiness-remediation skill
+
+- `SKILL.md` — orchestrator; routes between triage and remediate phases
+- `references/01-triage.md` — reads audit JSON, groups findings, writes `docs/ai-native-remediation.md`
+- `references/02-remediate.md` — executes fixes with checkpoint pacing, verifies via re-running `audit.mjs`
+
+### Remediation task file
+
+```text
+docs/ai-native-remediation.md
+  Header: audit baseline, generated date, checkpoint mode, scope
+  Sections matching audit sections
+  Items: [ ] not started | [~] in progress | [x] complete
+```
+
+## Key design decisions
+
+- **Scripted vs. judgment checks**: `audit.mjs` gathers facts and scores what it can; the LLM confirms `candidate` verdicts and judges checks requiring interpretation. This split keeps the script fast and the LLM work focused.
+- **Final vs. candidate verdicts**: the script scores computable checks itself. The LLM copies `final` verdicts verbatim, overriding only with an `Override: <reason>` note, and confirms `candidate` verdicts against the cited files. Answer-dependent checks are `final` once `--harnesses` / `--monorepo` are passed.
+- **No external dependencies**: Scripts use only Node.js built-ins. Skills are pure markdown — no build step, no package installs at runtime.
+- **Skills as packages, not inlined content**: All workflow knowledge lives in skill files loaded on demand, not in AGENTS.md, keeping context overhead low.

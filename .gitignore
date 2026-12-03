@@ -1,0 +1,42 @@
+### Git worktrees
+.worktrees/
+
+### Node
+node_modules/
+
+### Env
+.env
+.env.*
+!.env.example
+
+### macOS
+# Finder metadata
+.DS_Store
+
+# Thumbnails
+._*
+
+# Custom folder icons
+Icon
+
+# Volume root files
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+### Local brainstorm / agent scratch
+.superpowers/
+
+### Local tool installs (Taskfile lizard venv, jscpd, etc.)
+.tools/
+
+### Local reports (Taskfile lint / complexity / duplication output, etc.)
+reports/
+
+### Specs and plans stay local while you build (check no-committed-specs)
+docs/superpowers/specs/
+docs/superpowers/plans/

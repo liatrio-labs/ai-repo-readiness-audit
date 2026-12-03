@@ -1,0 +1,87 @@
+{
+  "schema_version": 13,
+  "generated_at": "2026-01-02T03:04:05Z",
+  "target_commit": "0000000000000000000000000000000000000000",
+  "engine_commit": "1111111111111111111111111111111111111111",
+  "run": {
+    "model": "test-model",
+    "started_at": "2026-01-02T03:04:05Z",
+    "finished_at": "2026-01-02T03:08:17Z",
+    "duration_seconds": 252
+  },
+  "scope": ["fixture-repo", "monorepo=false", "sections=all"],
+  "target_harnesses": ["claude-code", "cursor"],
+  "is_monorepo": false,
+  "summary": {
+    "pass": 2,
+    "partial": 2,
+    "fail": 2,
+    "na": 1,
+    "narrative": "Strong foundations; handoff needs work."
+  },
+  "checks": [
+    {
+      "id": "front-door-readme",
+      "number": 1,
+      "section": "Foundations",
+      "title": "Repo builds from a clean clone",
+      "status": "Pass",
+      "evidence": "npm ci && npm test succeeded.",
+      "remediation": null
+    },
+    {
+      "id": "agents-md-only-instruction-file",
+      "number": 10,
+      "section": "Wayfinding",
+      "title": "AGENTS.md exists",
+      "status": "Partial",
+      "evidence": "AGENTS.md is 410 lines.",
+      "remediation": "Trim AGENTS.md below 300 lines."
+    },
+    {
+      "id": "strict-types",
+      "number": 44,
+      "section": "Tight Loops",
+      "title": "Tests run in under 5 minutes",
+      "status": "Fail",
+      "evidence": "No test command found.",
+      "remediation": "Add a test script."
+    },
+    {
+      "id": "secrets-out-of-code",
+      "number": 60,
+      "section": "Safe Passage",
+      "title": "Secrets are not committed",
+      "status": "Pass",
+      "evidence": "No secret files tracked.",
+      "remediation": null
+    },
+    {
+      "id": "issue-acceptance-criteria",
+      "number": 74,
+      "section": "Handoff",
+      "title": "PR template exists",
+      "status": "Fail",
+      "evidence": "Blocked: the GitHub API was unreachable, so branch rules could not be read.",
+      "remediation": "Add .github/pull_request_template.md."
+    },
+    {
+      "id": "agents-in-history",
+      "number": 85,
+      "section": "Momentum",
+      "title": "Audit runs on a schedule",
+      "status": "N/A",
+      "evidence": "N/A: shallow clone, history unavailable.",
+      "remediation": null
+    },
+    {
+      "id": "unmapped-check",
+      "number": 999,
+      "section": "Other",
+      "title": "A check with no ARM criterion",
+      "status": "Partial",
+      "evidence": "Unmapped on purpose.",
+      "remediation": "Map it."
+    }
+  ]
+}

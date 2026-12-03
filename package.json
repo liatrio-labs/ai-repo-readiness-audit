@@ -1,0 +1,26 @@
+{
+  "name": "ai-repo-readiness-audit",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "format": "prettier --write \"**/*.{mjs,js,json,jsonc}\"",
+    "format:check": "prettier --check \"**/*.{mjs,js,json,jsonc}\"",
+    "lint": "npm run lint:md && npm run lint:js && npm run lint:knip",
+    "lint:md": "markdownlint-cli2 \"**/*.md\"",
+    "lint:js": "eslint .",
+    "lint:knip": "knip",
+    "test": "node --test \"tests/scripts/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.15.0",
+    "knip": "^6.48.0",
+    "markdownlint-cli2": "^0.24.0",
+    "prettier": "^3.10.1"
+  },
+  "overrides": {
+    "re2js": "^2.8.7",
+    "katex": "^0.18.2"
+  }
+}

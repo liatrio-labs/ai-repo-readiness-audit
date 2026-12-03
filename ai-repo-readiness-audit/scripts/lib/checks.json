@@ -1,0 +1,737 @@
+{
+  "phases": [
+    {
+      "slug": "foundations",
+      "name": "Foundations",
+      "tagline": "It builds and runs for anyone",
+      "criteria": [
+        { "name": "Front-door README", "checks": ["front-door-readme"] },
+        {
+          "name": "Locked dependency versions",
+          "checks": ["locked-dependencies"]
+        },
+        {
+          "name": "Clone-to-running path",
+          "checks": ["smoke-tests", "clone-to-running"]
+        },
+        {
+          "name": "Declared configuration",
+          "checks": ["declared-configuration", "env-only-configuration"]
+        },
+        {
+          "name": "Ignore rules that protect the repo",
+          "checks": ["ignore-rules"]
+        },
+        {
+          "name": "Reproducible workspace",
+          "checks": ["reproducible-workspace", "non-interactive-bootstrap"]
+        },
+        {
+          "name": "Local stand-ins for services",
+          "checks": ["local-service-stand-ins"]
+        },
+        { "name": "Build path written down", "checks": ["development-guide"] },
+        {
+          "name": "Ready for a restricted network",
+          "checks": ["restricted-network-ready"]
+        }
+      ]
+    },
+    {
+      "slug": "wayfinding",
+      "name": "Wayfinding",
+      "tagline": "An agent can orient itself",
+      "criteria": [
+        {
+          "name": "Agent briefing file",
+          "checks": [
+            "agents-md-only-instruction-file",
+            "agents-md-under-100-lines",
+            "agents-md-non-discoverable",
+            "domain-glossary",
+            "long-form-doc-references",
+            "skill-and-tool-direction",
+            "architecture-docs-referenced",
+            "no-long-code-blocks",
+            "no-placeholders",
+            "nested-agents-md",
+            "agents-md-skill-extraction"
+          ]
+        },
+        {
+          "name": "System map",
+          "checks": [
+            "long-form-docs",
+            "architecture-doc",
+            "doc-files-under-500-lines",
+            "repo-structure-documented"
+          ]
+        },
+        {
+          "name": "Written conventions",
+          "checks": ["commit-and-branch-conventions", "coding-standards"]
+        },
+        { "name": "Contracts in source", "checks": ["contracts-in-source"] },
+        {
+          "name": "Docs that keep pace",
+          "checks": [
+            "docs-kept-current",
+            "doc-paths-resolve",
+            "docs-match-code"
+          ]
+        },
+        {
+          "name": "Reusable agent playbooks",
+          "checks": [
+            "ships-agent-skills",
+            "skills-in-every-harness",
+            "skill-descriptions",
+            "skills-cover-org-knowledge",
+            "monorepo-skill-scoping",
+            "skills-versioned",
+            "mcp-server-docs"
+          ]
+        },
+        {
+          "name": "No-go zones stated",
+          "checks": ["destructive-action-guardrails", "no-go-zones"]
+        },
+        { "name": "Navigable structure", "checks": ["files-under-1000-lines"] }
+      ]
+    },
+    {
+      "slug": "tight-loops",
+      "name": "Tight Loops",
+      "tagline": "Fast, deterministic feedback",
+      "criteria": [
+        {
+          "name": "Lint gate",
+          "checks": ["pre-commit-lint", "pre-commit-in-ci"]
+        },
+        {
+          "name": "Type safety",
+          "checks": ["pre-commit-type-check", "strict-types"]
+        },
+        { "name": "Automatic formatting", "checks": ["pre-commit-format"] },
+        {
+          "name": "Checks before commit",
+          "checks": ["pre-commit-framework", "agent-tool-hooks"]
+        },
+        {
+          "name": "One-command tests",
+          "checks": [
+            "pre-commit-unit-tests",
+            "readable-test-cases",
+            "one-command-tests",
+            "headless-dev-loop"
+          ]
+        },
+        {
+          "name": "End-to-end confidence",
+          "checks": ["end-to-end-confidence"]
+        },
+        { "name": "Coverage floor", "checks": ["coverage-floor"] },
+        {
+          "name": "CI on every change, within budget",
+          "checks": [
+            "ci-on-git-lifecycle",
+            "agents-read-ci",
+            "agents-trigger-ci",
+            "fast-ci"
+          ]
+        },
+        { "name": "Hands-on run path", "checks": ["hands-on-run-path"] }
+      ]
+    },
+    {
+      "slug": "safe-passage",
+      "name": "Safe Passage",
+      "tagline": "Mistakes are contained",
+      "criteria": [
+        { "name": "Protected main line", "checks": ["required-ci-checks"] },
+        {
+          "name": "Secrets never in code",
+          "checks": ["secrets-scanning", "secrets-out-of-code"]
+        },
+        { "name": "Clear ownership", "checks": ["code-owners"] },
+        {
+          "name": "Dependency hygiene",
+          "checks": ["sca", "update-bot-waiting-period"]
+        },
+        {
+          "name": "Security scanning in the pipeline",
+          "checks": ["sast", "dast", "dependency-audit"]
+        },
+        {
+          "name": "Least-privilege automation",
+          "checks": ["least-privilege-workflows"]
+        },
+        {
+          "name": "Agent sandbox boundaries",
+          "checks": ["mcp-on-demand", "mcp-scoped", "agent-sandbox"]
+        },
+        { "name": "Sensitive data care", "checks": ["sensitive-data-care"] }
+      ]
+    },
+    {
+      "slug": "handoff",
+      "name": "Handoff",
+      "tagline": "Work can be delegated",
+      "criteria": [
+        {
+          "name": "Well-shaped tickets",
+          "checks": [
+            "planning-workflow",
+            "no-committed-specs",
+            "issue-acceptance-criteria"
+          ]
+        },
+        { "name": "Consistent labels and triage", "checks": [] },
+        {
+          "name": "Change description template",
+          "checks": ["pr-template", "pr-template-intent"]
+        },
+        {
+          "name": "Consistent review gate",
+          "checks": [
+            "ai-code-review",
+            "independent-ai-review",
+            "multi-dimension-review",
+            "human-review"
+          ]
+        },
+        {
+          "name": "Observable behavior",
+          "checks": ["structured-observability"]
+        },
+        { "name": "Reversible releases", "checks": ["reversible-releases"] },
+        { "name": "Pipeline-driven releases", "checks": ["pipeline-releases"] },
+        {
+          "name": "Incident playbooks and paging",
+          "checks": ["incident-playbooks"]
+        }
+      ]
+    },
+    {
+      "slug": "momentum",
+      "name": "Momentum",
+      "tagline": "The repo keeps improving",
+      "criteria": [
+        {
+          "name": "Agents in the commit history",
+          "checks": ["agents-in-history"]
+        },
+        {
+          "name": "Self-checking briefing",
+          "checks": ["self-checking-briefing"]
+        },
+        { "name": "Loop speed tracked", "checks": ["loop-speed-tracked"] },
+        {
+          "name": "Code health watched",
+          "checks": ["code-health-watched", "test-overlap"]
+        },
+        { "name": "Errors become work", "checks": ["errors-become-work"] },
+        { "name": "ARM on a cadence", "checks": ["readiness-re-run"] },
+        { "name": "Delivery measured", "checks": [] }
+      ]
+    }
+  ],
+  "checks": {
+    "front-door-readme": {
+      "title": "Front-door README",
+      "method": "hybrid",
+      "why": "Agents need a front door that orients humans and tools before they dig into the tree."
+    },
+    "locked-dependencies": {
+      "title": "Locked dependency versions",
+      "method": "script",
+      "why": "Floating versions let the same clone resolve different dependencies from one day to the next, so an agent can't reproduce what the team built."
+    },
+    "smoke-tests": {
+      "title": "Smoke tests verify the app runs",
+      "method": "hybrid",
+      "why": "Without a verified run path, agents “fix” setups they never actually booted."
+    },
+    "clone-to-running": {
+      "title": "Clone-to-running path",
+      "method": "hybrid",
+      "why": "An agent can't ask a teammate how to get started, so a fresh clone has to reach a running target from written steps that exist."
+    },
+    "declared-configuration": {
+      "title": "Declared configuration",
+      "method": "script",
+      "why": "An agent that can't see which environment variables the code reads will guess or invent config values."
+    },
+    "env-only-configuration": {
+      "title": "Credentials come from documented env vars",
+      "method": "hybrid",
+      "why": "A cloud sandbox has no browser or keychain, so an agent can only authenticate with tokens it is given as environment variables; a login that only prompts stops it."
+    },
+    "ignore-rules": {
+      "title": "Ignore rules that protect the repo",
+      "method": "script",
+      "why": "Ignore rules stop an agent's commits from picking up env files, dependency folders and build output."
+    },
+    "reproducible-workspace": {
+      "title": "Reproducible workspace",
+      "method": "script",
+      "why": "A devcontainer, Nix shell or setup script gives an agent the toolchain the team uses instead of whatever its environment happens to have."
+    },
+    "non-interactive-bootstrap": {
+      "title": "Non-interactive bootstrap",
+      "method": "script",
+      "why": "A cloud agent's sandbox has no terminal and often no Docker, so it needs a setup script it can find and run with no prompts."
+    },
+    "local-service-stand-ins": {
+      "title": "Local stand-ins for services",
+      "method": "hybrid",
+      "why": "With local stand-ins for databases, caches and queues, an agent can start the app and run its tests without access to shared services."
+    },
+    "development-guide": {
+      "title": "A development guide with exact build/test/lint commands",
+      "method": "hybrid",
+      "why": "Agents run the documented build, test and lint commands verbatim, so those commands have to be exact."
+    },
+    "restricted-network-ready": {
+      "title": "Tooling works behind a proxy and from a shallow clone",
+      "method": "hybrid",
+      "why": "A cloud agent's sandbox sends traffic through a proxy with its own CA bundle and clones shallow, so TLS bypasses, CA-file overrides, hard-coded proxies, tools that ignore proxy settings and tools that need git history break there."
+    },
+    "agents-md-only-instruction-file": {
+      "title": "AGENTS.md is the only instruction file",
+      "method": "script",
+      "why": "When AGENTS.md is the one instruction file every harness reads, every agent gets the same instructions and no copy drifts."
+    },
+    "agents-md-under-100-lines": {
+      "title": "AGENTS.md is under 100 lines, counting @ imports",
+      "method": "script",
+      "briefing": true,
+      "why": "Every line of the briefing competes with the task for attention, and models reliably follow only about 150 to 200 instructions."
+    },
+    "agents-md-non-discoverable": {
+      "title": "Contains only what agents cannot discover",
+      "method": "hybrid",
+      "briefing": true,
+      "why": "Lines that restate what the code already shows cost context in every session without telling the agent anything new."
+    },
+    "domain-glossary": {
+      "title": "Domain glossary (recommended)",
+      "method": "script",
+      "briefing": true,
+      "tip": "Optional: a Glossary section in AGENTS.md mapping domain terms to code concepts helps agents navigate.",
+      "why": "A glossary maps the team's business terms to code concepts, so an agent searches for the right names."
+    },
+    "long-form-doc-references": {
+      "title": "References to long-form docs",
+      "method": "script",
+      "gate": "harness",
+      "briefing": true,
+      "why": "Pointing to long docs by plain path lets the agent load them when a task needs them instead of at every session start."
+    },
+    "skill-and-tool-direction": {
+      "title": "Direction to use specific skills/tools",
+      "method": "hybrid",
+      "briefing": true,
+      "why": "Told which skills and tools the common workflows use, such as a Playwright MCP for screenshots, an agent reaches for them instead of improvising."
+    },
+    "architecture-docs-referenced": {
+      "title": "Architecture and development docs are referenced from AGENTS.md",
+      "method": "hybrid",
+      "briefing": true,
+      "why": "Agents rarely open docs the briefing doesn't name, so ARCHITECTURE.md and DEVELOPMENT.md need a reference from AGENTS.md."
+    },
+    "no-long-code-blocks": {
+      "title": "No long code blocks or full scripts in AGENTS.md",
+      "method": "script",
+      "briefing": true,
+      "why": "Full scripts in the briefing get copied wholesale, while a short exemplar shows the convention without the bulk."
+    },
+    "no-placeholders": {
+      "title": "No placeholders",
+      "method": "script",
+      "why": "A \"coming soon\" or to-do note in the briefing invites the agent to leave its own work unfinished too."
+    },
+    "nested-agents-md": {
+      "title": "Nested AGENTS.md per package",
+      "method": "script",
+      "gate": "monorepo",
+      "why": "Agents read the nearest AGENTS.md, so in a monorepo each package can carry instructions tailored to it."
+    },
+    "agents-md-skill-extraction": {
+      "title": "AGENTS.md line count does not signal skill-extraction need",
+      "method": "script",
+      "briefing": true,
+      "why": "A briefing past 200 lines is a sign its domain and workflow guidance belongs in skills that load on demand."
+    },
+    "long-form-docs": {
+      "title": "Long-form documentation exists",
+      "method": "script",
+      "why": "A docs/ folder holds the detail an agent needs for specific areas without bloating the always-loaded briefing."
+    },
+    "architecture-doc": {
+      "title": "An architecture/design doc exists",
+      "method": "script",
+      "why": "An architecture doc gives an agent the high-level structure, patterns and key decisions before it changes code that depends on them."
+    },
+    "doc-files-under-500-lines": {
+      "title": "All documentation-set files are under 500 lines",
+      "method": "script",
+      "why": "Docs under 500 lines give an agent more detail than AGENTS.md without overloading its context."
+    },
+    "repo-structure-documented": {
+      "title": "Repo structure is documented",
+      "method": "hybrid",
+      "why": "When the docs explain the main folders, an agent knows where a change belongs without traversing the whole tree."
+    },
+    "commit-and-branch-conventions": {
+      "title": "Commit message and branch naming conventions",
+      "method": "hybrid",
+      "briefing": true,
+      "why": "Agents write commits and branches all day, and can follow the team's naming only if it is written down."
+    },
+    "coding-standards": {
+      "title": "General coding standards and practices",
+      "method": "ai",
+      "why": "Practices a linter can't enforce, such as TDD or a review checklist for finished work, reach an agent only when they are written down."
+    },
+    "contracts-in-source": {
+      "title": "Contracts in source",
+      "method": "script",
+      "why": "API and data schemas in the repo tell an agent what a correct change looks like at the boundaries."
+    },
+    "docs-kept-current": {
+      "title": "Guidance for keeping docs current",
+      "method": "hybrid",
+      "briefing": true,
+      "why": "Without a habit of updating docs as part of the work they drift, and an agent trusts whatever they say."
+    },
+    "doc-paths-resolve": {
+      "title": "Doc paths resolve",
+      "method": "script",
+      "why": "A path in the key docs that points nowhere sends an agent looking for a file that doesn't exist."
+    },
+    "docs-match-code": {
+      "title": "Docs match the code",
+      "method": "ai",
+      "why": "Out-of-date docs are worse than none, because an agent will trust them."
+    },
+    "ships-agent-skills": {
+      "title": "The repo ships agent skills",
+      "method": "script",
+      "why": "Packaging team practices as installable skills lets agents load them on demand instead of carrying them in AGENTS.md."
+    },
+    "skills-in-every-harness": {
+      "title": "Skills ship where every targeted harness reads them",
+      "method": "script",
+      "gate": "harness",
+      "why": "Skills help only the harnesses that find them, so they belong in the folders every targeted harness reads."
+    },
+    "skill-descriptions": {
+      "title": "Each skill package has a description: field",
+      "method": "script",
+      "why": "A skill's description is the part an agent always sees and decides when the rest loads, so a skill without one may never be used."
+    },
+    "skills-cover-org-knowledge": {
+      "title": "Skills cover organizational knowledge",
+      "method": "ai",
+      "why": "Skills that capture framework guidance and discipline expertise, such as testing strategy or security review, give agents the team's know-how rather than generic defaults."
+    },
+    "monorepo-skill-scoping": {
+      "title": "Monorepo: file-path-scoped rules say which skills apply where",
+      "method": "ai",
+      "why": "A frontend skill shouldn't load while an agent works in a backend service, so a monorepo's rules say which skills apply where."
+    },
+    "skills-versioned": {
+      "title": "Skills are version-controlled and updated",
+      "method": "script",
+      "why": "Skills kept in version control and updated as practices evolve stop agents from following practices the team has dropped."
+    },
+    "mcp-server-docs": {
+      "title": "Docs say when and how to use each MCP server, and how to authenticate",
+      "method": "hybrid",
+      "why": "An agent uses a configured MCP server well only when the docs say when to use it and how to authenticate."
+    },
+    "destructive-action-guardrails": {
+      "title": "Guardrails against destructive actions",
+      "method": "script",
+      "gate": "harness",
+      "why": "Guardrails against destructive commands lower the blast radius when an agent misjudges an action."
+    },
+    "no-go-zones": {
+      "title": "No-go zones stated",
+      "method": "hybrid",
+      "gate": "harness",
+      "briefing": true,
+      "why": "Agents need explicit boundaries: generated code, vendored folders and migrations each need a stated alternative to editing them by hand."
+    },
+    "files-under-1000-lines": {
+      "title": "Files stay under 1,000 lines",
+      "method": "script",
+      "why": "A god file forces an agent to load thousands of lines to change one function."
+    },
+    "pre-commit-lint": {
+      "title": "Linting runs in pre-commit",
+      "method": "script",
+      "why": "Linting before commit catches style and syntax issues before code leaves the agent's machine, while the change is still in context."
+    },
+    "pre-commit-in-ci": {
+      "title": "All pre-commit checks also run in CI",
+      "method": "script",
+      "why": "Hooks can be skipped, so CI enforcing the same checks gives defense in depth."
+    },
+    "pre-commit-type-check": {
+      "title": "Type checking runs in pre-commit where applicable",
+      "method": "script",
+      "why": "Type errors caught at commit time reach the agent in seconds rather than after a CI run."
+    },
+    "strict-types": {
+      "title": "Strict type settings",
+      "method": "script",
+      "why": "Strict type settings, with escape hatches kept rare, turn many of an agent's mistakes into errors it can see and fix itself."
+    },
+    "pre-commit-format": {
+      "title": "Formatting runs in pre-commit",
+      "method": "script",
+      "why": "Formatting in a hook is deterministic, so no agent spends tokens on style a tool can apply."
+    },
+    "pre-commit-framework": {
+      "title": "Pre-commit framework is configured",
+      "method": "script",
+      "why": "A pre-commit framework installs the same hooks for every contributor, human or agent."
+    },
+    "agent-tool-hooks": {
+      "title": "Agent tool hooks are configured",
+      "method": "hybrid",
+      "gate": "harness",
+      "why": "Agent tool hooks run formatting and linting after each edit, so the agent doesn't have to remember to."
+    },
+    "pre-commit-unit-tests": {
+      "title": "Unit tests run in pre-commit",
+      "method": "script",
+      "why": "Unit tests at commit time are the shortest loop an agent has for learning whether its change still works."
+    },
+    "readable-test-cases": {
+      "title": "Human-readable test cases exist",
+      "method": "hybrid",
+      "why": "Human-readable test cases give an agent a way to check its own change against what the code is meant to do."
+    },
+    "one-command-tests": {
+      "title": "One-command tests",
+      "method": "script",
+      "why": "One documented command that can also run a single file lets an agent test what it changed in seconds instead of minutes."
+    },
+    "headless-dev-loop": {
+      "title": "Headless dev loop",
+      "method": "script",
+      "why": "A cloud agent's sandbox has no Docker daemon, running services, signed-in CLI or linked account, so builds and tests that need one of them can't run where the agent works."
+    },
+    "end-to-end-confidence": {
+      "title": "End-to-end confidence",
+      "method": "script",
+      "why": "Unit tests can pass while the system breaks, and integration or end-to-end suites in CI catch what they miss."
+    },
+    "coverage-floor": {
+      "title": "Coverage floor",
+      "method": "script",
+      "why": "A coverage floor enforced in CI keeps an agent's changes from landing without tests."
+    },
+    "ci-on-git-lifecycle": {
+      "title": "CI runs are tied to the git lifecycle",
+      "method": "script",
+      "why": "CI on every pull request and merge means no agent change reaches the main line unchecked."
+    },
+    "agents-read-ci": {
+      "title": "Agents can read CI status and logs",
+      "method": "script",
+      "why": "An agent that can't read CI status and logs can't tell which test failed, so the feedback loop is broken."
+    },
+    "agents-trigger-ci": {
+      "title": "Agents can trigger CI runs",
+      "method": "script",
+      "why": "An agent that can start a CI run can confirm its fix without waiting for a person to rerun the pipeline."
+    },
+    "fast-ci": {
+      "title": "CI feedback is fast (under 10 minutes)",
+      "method": "hybrid",
+      "why": "By the time a slow CI run fails, the agent has moved on, and fixing the issue costs more tokens and time."
+    },
+    "hands-on-run-path": {
+      "title": "Hands-on run path",
+      "method": "hybrid",
+      "why": "Written steps to install, start, log in and try one real interaction let an agent see its change working, not just its tests passing."
+    },
+    "required-ci-checks": {
+      "title": "All CI checks are required before merge",
+      "method": "script",
+      "why": "A check that can be bypassed at merge stops nothing, so every CI check must pass with no override culture."
+    },
+    "secrets-scanning": {
+      "title": "Secrets scanning is active",
+      "method": "script",
+      "why": "Agents reproduce hardcoded secrets like any pattern they learned from, so a scanner should block credentials before they are committed."
+    },
+    "secrets-out-of-code": {
+      "title": "Secrets stay out of code",
+      "method": "script",
+      "why": "A secret in the repo is readable by every agent and tool that works in it, so secrets belong in a manager, encrypted store or CI secrets."
+    },
+    "code-owners": {
+      "title": "Human code ownership is declared",
+      "method": "script",
+      "why": "Every piece of code needs a human owner who can explain, modify and fix what an agent changed there."
+    },
+    "sca": {
+      "title": "SCA scans dependencies",
+      "method": "script",
+      "why": "Agents pull in vulnerable dependencies as readily as safe ones, and SCA flags the ones with known vulnerabilities."
+    },
+    "update-bot-waiting-period": {
+      "title": "Update bot with a waiting period",
+      "method": "script",
+      "why": "Most compromised releases are pulled within days, so an update bot that waits keeps agents and bots from installing one in the meantime."
+    },
+    "sast": {
+      "title": "SAST runs in CI and blocks merges",
+      "method": "script",
+      "why": "Agents reproduce insecure patterns such as SQL injection from their training data, so SAST should block merges on critical findings."
+    },
+    "dast": {
+      "title": "DAST runs against the app in CI",
+      "method": "script",
+      "why": "Scanning the running app or API in CI catches vulnerabilities that only show at runtime, before the merge that would ship them."
+    },
+    "dependency-audit": {
+      "title": "Dependency audit runs automatically",
+      "method": "script",
+      "why": "AI-generated code often introduces unfamiliar or fabricated dependencies, which an automatic dependency audit catches."
+    },
+    "least-privilege-workflows": {
+      "title": "Least-privilege workflows",
+      "method": "script",
+      "why": "An agent running in CI can do whatever the workflow token allows, so tokens start read-only and third-party actions are pinned to a SHA."
+    },
+    "mcp-on-demand": {
+      "title": "MCP tools load on demand",
+      "method": "script",
+      "gate": "harness",
+      "why": "Tool definitions loaded into every prompt crowd out the task's context, so few MCP servers should load all their tools up front."
+    },
+    "mcp-scoped": {
+      "title": "MCP servers are scoped to the agent or task that uses them",
+      "method": "hybrid",
+      "why": "A code review agent doesn't need the browser automation MCP, and scoping servers to the agent or task that uses them limits both context and reach."
+    },
+    "agent-sandbox": {
+      "title": "Agent sandbox boundaries",
+      "method": "hybrid",
+      "gate": "harness",
+      "why": "Instructions alone don't stop an agent, so a sandbox should limit its network egress and keep production credentials out of reach."
+    },
+    "sensitive-data-care": {
+      "title": "Sensitive data care",
+      "method": "hybrid",
+      "why": "An agent working on an app with personal or regulated data needs redacted logs, synthetic test data and written rules to follow."
+    },
+    "planning-workflow": {
+      "title": "Planning workflow is written down",
+      "method": "script",
+      "why": "Without a written plan an agent's output is only as good as the prompt, so the team writes specs and says where they live."
+    },
+    "no-committed-specs": {
+      "title": "Spec files are not committed to source control",
+      "method": "script",
+      "why": "Spec files merged with the code go stale once the work ships and mislead the next agent."
+    },
+    "issue-acceptance-criteria": {
+      "title": "Issue templates ask for acceptance criteria",
+      "method": "script",
+      "why": "Acceptance criteria in the issue template tell an agent when a ticket is finished."
+    },
+    "pr-template": {
+      "title": "PR template asks for summary, testing and risk",
+      "method": "script",
+      "why": "A PR template that asks what changed, how it was tested and what the risk is gives reviewers evidence for every agent change."
+    },
+    "pr-template-intent": {
+      "title": "PR template prompts for intent",
+      "method": "script",
+      "why": "A PR that states its intent lets reviewers check whether the change solves the right problem, not just what it touched."
+    },
+    "ai-code-review": {
+      "title": "Automated AI code review is configured on PRs",
+      "method": "ai",
+      "why": "Agents raise the volume of change, and automated AI review on every PR helps review keep pace."
+    },
+    "independent-ai-review": {
+      "title": "AI review uses a different model or fresh context",
+      "method": "ai",
+      "why": "A different model, or at least a fresh context, reviews without the dev agent's reasoning biasing it and catches blind spots same-model review misses."
+    },
+    "multi-dimension-review": {
+      "title": "Reviews cover multiple dimensions",
+      "method": "hybrid",
+      "why": "A single \"review this PR\" pass misses whole classes of issues that separate security, architecture and testability passes catch."
+    },
+    "human-review": {
+      "title": "Human review stays in the loop",
+      "method": "ai",
+      "why": "AI review catches patterns, but humans catch intent mismatches and business logic errors, so both are needed."
+    },
+    "structured-observability": {
+      "title": "Apps emit structured logs and traces or metrics",
+      "method": "script",
+      "why": "Structured logs plus traces or metrics let an agent and the team confirm a change did what it claimed."
+    },
+    "reversible-releases": {
+      "title": "Releases are reversible",
+      "method": "hybrid",
+      "why": "With more change coming from agents, feature flags, staged rollouts and a written rollback make a bad release cheap to undo."
+    },
+    "pipeline-releases": {
+      "title": "Releases run from a pipeline with generated notes",
+      "method": "script",
+      "why": "Releases from a pipeline with generated notes keep agent contributions traceable, so the team can tell which change to roll back."
+    },
+    "incident-playbooks": {
+      "title": "Incident playbooks and paging are defined",
+      "method": "hybrid",
+      "why": "When something breaks, alerts that page someone and written procedures tell both people and agents what to do next."
+    },
+    "agents-in-history": {
+      "title": "Agents in the commit history",
+      "method": "script",
+      "why": "Marked agent commits arriving through normal pull requests show the repo is being worked by agents, not just ready for them."
+    },
+    "self-checking-briefing": {
+      "title": "Self-checking briefing",
+      "method": "script",
+      "why": "A briefing ages as the repo changes, so CI or a hook should check that its links and commands still work."
+    },
+    "loop-speed-tracked": {
+      "title": "Loop speed tracked",
+      "method": "script",
+      "why": "Builds slow down and tests turn flaky under high change volume unless caching, test timing and flaky-test handling are tracked."
+    },
+    "code-health-watched": {
+      "title": "Code health watched",
+      "method": "script",
+      "why": "Code health slips under high change volume, so complexity, duplication and unused code are measured on every pull request."
+    },
+    "test-overlap": {
+      "title": "A way to find test bloat",
+      "method": "hybrid",
+      "why": "Agents add tests readily and rarely remove them, so a command that shows which tests exercise the same code lets people and agents prune the ones that add run time without adding confidence."
+    },
+    "errors-become-work": {
+      "title": "Errors become work",
+      "method": "script",
+      "gate": "error_tickets",
+      "why": "Production errors that turn into tickets automatically feed problems back as work an agent or a person can pick up."
+    },
+    "readiness-re-run": {
+      "title": "Readiness re-run regularly",
+      "method": "script",
+      "why": "A single readiness score says nothing about direction, so the audit runs on a cadence and keeps its results."
+    }
+  }
+}

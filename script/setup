@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Sets up a fresh clone for development with no prompts, so a cloud agent or
+# CI can run it too: checks the Node version, installs the locked dependencies
+# and turns on the pre-commit hook (npm ci runs the prepare script).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+want="$(cat .nvmrc)"
+have="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo none)"
+if [ "$have" != "$want" ]; then
+  echo "script/setup: needs Node $want (see .nvmrc), found ${have}." >&2
+  exit 1
+fi
+
+npm ci --no-audit --no-fund

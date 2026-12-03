@@ -1,0 +1,10 @@
+{
+  "name": "plugin-manifest-clis",
+  "private": true,
+  "description": "The Claude Code and Codex CLIs the plugin-manifests workflow installs the skill with, pinned by this lockfile.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.328",
+    "@openai/codex": "0.170.0"
+  }
+}

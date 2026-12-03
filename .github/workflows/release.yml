@@ -1,0 +1,143 @@
+name: Release
+
+# See docs/DEVELOPMENT.md, "Releases".
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Bump version and release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # to mint the Octo STS token
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Get an Octo STS token
+        id: octo-sts
+        uses: octo-sts/action@v1.1.1
+        with:
+          scope: ${{ github.repository }}
+          identity: main-release
+
+      # The push below needs this token, so it stays in the git config.
+      - uses: actions/checkout@v6.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.octo-sts.outputs.token }} # zizmor: ignore[artipacked]
+
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: '22'
+
+      - name: Set the bot as commit author
+        env:
+          GH_TOKEN: ${{ steps.octo-sts.outputs.token }}
+        run: |
+          user_id=$(gh api "/users/octo-sts%5Bbot%5D" --jq .id)
+          git config user.name "octo-sts[bot]"
+          git config user.email "${user_id}+octo-sts[bot]@users.noreply.github.com"
+
+      - name: Bump, tag and push
+        id: release
+        run: |
+          plan_and_push() {
+            git fetch --quiet --tags --force origin main
+            git reset --quiet --hard origin/main
+            current=$(node .github/scripts/bump-version.mjs --current)
+            last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD 2>/dev/null || true)
+
+            if ! git rev-parse --quiet --verify "refs/tags/v${current}" >/dev/null; then
+              echo "v${current} has no tag yet; releasing it as it is."
+              version=$current
+              git tag -a "v${version}" -m "v${version}"
+              git push origin "refs/tags/v${version}" || return 1
+            else
+              git log --reverse --format='%B%x00' "${last}..HEAD" > "$RUNNER_TEMP/merges"
+              # The step writes its own output below, once the push has landed.
+              version=$(GITHUB_OUTPUT=/dev/null node .github/scripts/bump-version.mjs --from-log "$RUNNER_TEMP/merges")
+              if [ "$version" = "$current" ]; then
+                version=${last#v}
+                echo "Nothing merged since ${last}."
+              else
+                git commit --quiet -am "chore(release): v${version}"
+                git tag -a "v${version}" -m "v${version}"
+                git push --atomic origin HEAD:main "refs/tags/v${version}" || return 1
+              fi
+            fi
+            echo "version=${version}" >> "$GITHUB_OUTPUT"
+          }
+          for attempt in 1 2 3; do
+            if plan_and_push; then exit 0; fi
+            [ "$attempt" = 3 ] && exit 1
+            echo "Push rejected; starting over from the latest main."
+            git tag -d "v${version}" >/dev/null 2>&1 || true
+            sleep 5
+          done
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ steps.octo-sts.outputs.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "v${VERSION} already has a release."
+          else
+            gh release create "v${VERSION}" --title "v${VERSION}" --generate-notes --verify-tag
+          fi
+
+  attest:
+    name: Attach and attest the skill
+    needs: release
+    if: ${{ !github.event.repository.private && needs.release.outputs.version != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to upload the tarball to the release
+      id-token: write # to sign the attestation
+      attestations: write
+    steps:
+      - name: Check for an attached tarball
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          if gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "ai-repo-readiness-audit-v${VERSION}.tar.gz"; then
+            echo "attached=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v6.1.0
+        if: steps.existing.outputs.attached != 'true'
+        with:
+          ref: v${{ needs.release.outputs.version }}
+          persist-credentials: false
+
+      - name: Pack the skill
+        if: steps.existing.outputs.attached != 'true'
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: git archive --format=tar.gz --prefix=ai-repo-readiness-audit/ -o "ai-repo-readiness-audit-v${VERSION}.tar.gz" "v${VERSION}:ai-repo-readiness-audit"
+
+      - name: Attest build provenance
+        if: steps.existing.outputs.attached != 'true'
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: ai-repo-readiness-audit-v${{ needs.release.outputs.version }}.tar.gz
+
+      - name: Upload to the release
+        if: steps.existing.outputs.attached != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: gh release upload "v${VERSION}" "ai-repo-readiness-audit-v${VERSION}.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"

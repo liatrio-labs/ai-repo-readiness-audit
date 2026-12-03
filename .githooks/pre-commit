@@ -1,0 +1,66 @@
+#!/bin/sh
+# Formats staged JS/JSON with Prettier, lints staged markdown and JS,
+# runs knip when the module graph may change, and runs the script tests
+# when staged changes can affect them. Installed automatically via
+# `npm install` (see "prepare" script in package.json).
+
+set -e
+
+cleanup() {
+  rm -f "$fmt_list" "$md_list"
+}
+fmt_list=$(mktemp)
+md_list=$(mktemp)
+trap cleanup EXIT
+
+# NUL-delimited paths so spaces (and most special chars) survive xargs.
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.mjs' '*.js' '*.json' '*.jsonc' >"$fmt_list"
+
+if [ -s "$fmt_list" ]; then
+  # Reject partially staged files: prettier --write + git add would otherwise
+  # pull unstaged hunks into the commit.
+  if ! xargs -0 -n1 sh -c '
+    if ! git diff --quiet -- "$1"; then
+      printf "pre-commit: %s has unstaged changes. Stage the whole file or stash first.\n" "$1" >&2
+      exit 1
+    fi
+  ' sh <"$fmt_list"; then
+    exit 1
+  fi
+  # Paths after -- so a leading-dash filename is not an option.
+  xargs -0 npx --no-install prettier --write -- <"$fmt_list"
+  xargs -0 git add -- <"$fmt_list"
+fi
+
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.md' >"$md_list"
+
+if [ -s "$md_list" ]; then
+  xargs -0 npx --no-install markdownlint-cli2 <"$md_list"
+fi
+
+js=$(git diff --cached --name-only --diff-filter=ACMR -- '*.mjs' '*.js' 'eslint.config.mjs')
+
+if [ -n "$js" ]; then
+  echo "Running npm run lint:js..."
+  npm run lint:js --silent
+fi
+
+# Knip when the dependency or entry graph may change.
+knip=$(git diff --cached --name-only --diff-filter=ACMRD -- \
+  'package.json' 'package-lock.json' 'knip.json' 'knip.jsonc' \
+  'ai-repo-readiness-audit/scripts' 'tests/scripts' '.github/scripts')
+
+if [ -n "$knip" ]; then
+  echo "Running npm run lint:knip..."
+  npm run lint:knip --silent
+fi
+
+# The tests read checks.md for check titles, so rubric edits count too.
+code=$(git diff --cached --name-only --diff-filter=ACMRD -- '*.mjs' '*.js' 'package.json' 'ai-repo-readiness-audit/references/checks.md')
+
+# Git exports GIT_INDEX_FILE (and GIT_DIR in worktrees) to hooks; unset them so
+# the fixture repos the tests create don't write to this repo's index.
+if [ -n "$code" ]; then
+  echo "Running npm test..."
+  out=$(unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX; npm test --silent 2>&1) || { echo "$out"; exit 1; }
+fi

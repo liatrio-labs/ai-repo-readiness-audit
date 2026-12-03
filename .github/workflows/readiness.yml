@@ -1,0 +1,125 @@
+name: Readiness Audit
+
+# No pull_request trigger, so forks never reach the Anthropic credential.
+# See docs/DEVELOPMENT.md, "Readiness audit refresh".
+
+on:
+  push:
+    branches: [main]
+    paths: ['ai-repo-readiness-audit/**']
+  schedule:
+    - cron: '0 22 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Start the audit for a push
+    # claude-code-action rejects push events, so a push dispatches the audit.
+    # Skip the release bump, which edits ai-repo-readiness-audit/SKILL.md.
+    if: >-
+      github.event_name == 'push'
+      && github.actor != 'octo-sts[bot]'
+      && !startsWith(github.event.head_commit.message, 'chore(release)')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch Readiness Audit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run readiness.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  audit:
+    name: Audit with Claude and open a PR
+    if: github.event_name != 'push'
+    concurrency:
+      group: readiness
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+      id-token: write # Anthropic WIF, and the Octo STS token
+    env:
+      BRANCH: chore/audit-refresh
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          ref: main
+          fetch-depth: 0 # history checks need more than a shallow clone
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: '22'
+
+      - name: Record the score before
+        run: node .github/scripts/readiness-refresh.mjs snapshot
+
+      - name: Audit with Claude
+        id: claude_audit
+        uses: anthropics/claude-code-action@v1.0.271
+        env:
+          AI_READINESS_UNATTENDED: '1'
+        with:
+          anthropic_federation_rule_id: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          anthropic_service_account_id: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          anthropic_workspace_id: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          claude_args: >-
+            --model claude-sonnet-5-5
+            --max-turns 100
+            --allowedTools "Read,Glob,Grep,Write(.ai-readiness/**),Edit(.ai-readiness/**),Write(docs/ai-native-audit.*),Edit(docs/ai-native-audit.*),Bash(node ai-repo-readiness-audit/scripts/audit.mjs:*),Bash(node ai-repo-readiness-audit/scripts/worklist.mjs:*),Bash(node ai-repo-readiness-audit/scripts/docs-judge-input.mjs:*),Bash(node ai-repo-readiness-audit/scripts/write-audit.mjs:*),Bash(node ai-repo-readiness-audit/scripts/render-report.mjs:*),Bash(node ai-repo-readiness-audit/scripts/apply-effort.mjs:*),Bash(node ai-repo-readiness-audit/scripts/summary.mjs:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git status:*),Bash(git remote:*),Bash(gh issue list:*),Bash(mkdir:*),Bash(ls:*)"
+          prompt: |
+            Run the AI readiness audit on this repository (${{ github.repository }}),
+            using the skill in `ai-repo-readiness-audit/` from this checkout (read
+            `ai-repo-readiness-audit/SKILL.md` and follow it). Nobody can answer questions,
+            so run unattended and work through every step to the end. Record
+            `claude-sonnet-5-5` as the model in your changes file.
+
+            Write only `docs/ai-native-audit.json`, `docs/ai-native-audit.html`
+            and the self-ignored `.ai-readiness/` folder. Never edit anything
+            under `.github/`, `ai-repo-readiness-audit/` or any `SKILL.md`, and never
+            change `metadata.version`. Do not commit, push or open a PR; a later
+            step does that. Do not open the report in a browser.
+
+      - name: Show Claude error and denied tool calls
+        # The action hides Claude's output: print the error text and any
+        # denied tool calls so the cause shows in the log.
+        if: >-
+          always()
+          && steps.claude_audit.outputs.execution_file != ''
+        env:
+          EXEC_FILE: ${{ steps.claude_audit.outputs.execution_file }}
+          JOB_STATUS: ${{ job.status }}
+        run: node .github/scripts/readiness-refresh.mjs claude-log
+
+      - name: Check the agent edited only the reports
+        run: node .github/scripts/readiness-refresh.mjs verify
+
+      - name: Decide whether the report changed
+        id: changed
+        run: node .github/scripts/readiness-refresh.mjs decide
+
+      - name: Get an Octo STS token
+        id: octo-sts
+        if: steps.changed.outputs.changed == 'true'
+        uses: octo-sts/action@v1.1.1
+        with:
+          scope: ${{ github.repository }}
+          identity: readiness
+
+      - name: Open or update the PR
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.octo-sts.outputs.token }}
+          REPO: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
+          RUN_ID: ${{ github.run_id }}
+        run: node .github/scripts/readiness-refresh.mjs publish

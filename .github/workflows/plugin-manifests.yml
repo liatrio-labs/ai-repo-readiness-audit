@@ -1,0 +1,79 @@
+name: Plugin manifests
+
+# See docs/DEVELOPMENT.md, "Plugin manifests".
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ai-repo-readiness-audit/SKILL.md'
+      - '.claude-plugin/**'
+      - '.agents/plugins/**'
+      - '.codex-plugin/**'
+      - '.github/scripts/plugin-manifests.mjs'
+      - '.github/plugin-clis/**'
+      - '.github/workflows/plugin-manifests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install with Claude Code and Codex
+    runs-on: ubuntu-latest
+    env:
+      PLUGIN: ai-repo-readiness-audit
+      SKILL_ID: ai-repo-readiness-audit:ai-repo-readiness-audit
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: '22'
+
+      - name: Manifests match SKILL.md
+        run: node .github/scripts/plugin-manifests.mjs --check
+
+      # Installed outside the checkout because Codex copies the whole
+      # repo when it installs the plugin, and their binaries would go with it.
+      - name: Install the CLIs
+        run: |
+          mkdir -p "$RUNNER_TEMP/clis"
+          cp .github/plugin-clis/package.json .github/plugin-clis/package-lock.json "$RUNNER_TEMP/clis/"
+          npm ci --prefix "$RUNNER_TEMP/clis" --no-fund --no-audit
+          echo "$RUNNER_TEMP/clis/node_modules/.bin" >> "$GITHUB_PATH"
+
+      # Each harness gets an empty home, so nothing installed on the runner
+      # can stand in for the plugin under test.
+      - name: Claude Code installs and enables the skill
+        run: |
+          export HOME="$RUNNER_TEMP/claude-home"
+          mkdir -p "$HOME"
+          claude plugin validate . --strict
+          marketplace=$(jq -r .name .claude-plugin/marketplace.json)
+          claude plugin marketplace add ./
+          claude plugin install "${PLUGIN}@${marketplace}"
+          claude plugin list --json > "$RUNNER_TEMP/claude-plugins.json"
+          jq -e --arg id "${PLUGIN}@${marketplace}" \
+            'any(.[]; .id == $id and .enabled)' "$RUNNER_TEMP/claude-plugins.json"
+          install_path=$(jq -r --arg id "${PLUGIN}@${marketplace}" \
+            '.[] | select(.id == $id) | .installPath' "$RUNNER_TEMP/claude-plugins.json")
+          test -f "$install_path/SKILL.md"
+
+      - name: Codex installs the skill and lists it to the model
+        run: |
+          export HOME="$RUNNER_TEMP/codex-home"
+          export CODEX_HOME="$HOME/.codex"
+          mkdir -p "$CODEX_HOME"
+          marketplace=$(jq -r .name .agents/plugins/marketplace.json)
+          codex plugin marketplace add . --json
+          codex plugin add "${PLUGIN}@${marketplace}"
+          # The skills the model would be offered. Run outside the checkout so
+          # the repo's own project skills aren't listed alongside it.
+          (cd "$RUNNER_TEMP" && codex debug prompt-input "list skills") > "$RUNNER_TEMP/codex-prompt.json"
+          if ! grep -q -- "- ${SKILL_ID}:" "$RUNNER_TEMP/codex-prompt.json"; then
+            echo "::error::Codex installed ${PLUGIN} but doesn't list ${SKILL_ID} to the model."
+            exit 1
+          fi

@@ -1,0 +1,281 @@
+name: Issue Triage
+
+on:
+  issues:
+    types: [labeled, edited]
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+
+concurrency:
+  group: issue-triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    name: Triage issue with Claude
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate check
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_ACTION: ${{ github.event.action }}
+          LABELS_JSON: ${{ toJson(github.event.issue.labels) }}
+        run: |
+          set -euo pipefail
+
+          skip() {
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          HAS_BUG=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "bug")] | length > 0')
+          HAS_ENH=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "enhancement")] | length > 0')
+          HAS_NT=$(echo "$LABELS_JSON"  | jq -r '[.[] | select(.name == "needs-triage")] | length > 0')
+
+          if [ "$HAS_BUG" != "true" ] && [ "$HAS_ENH" != "true" ] && [ "$HAS_NT" != "true" ]; then
+            echo "No qualifying label — skipping."
+            skip
+          fi
+
+          if   [ "$HAS_BUG" == "true" ]; then RUBRIC="bug.md"
+          elif [ "$HAS_ENH" == "true" ]; then RUBRIC="feature.md"
+          else                                RUBRIC="generic.md"
+          fi
+
+          HAS_READY=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "triage:ready")] | length > 0')
+          HAS_NI=$(echo "$LABELS_JSON"    | jq -r '[.[] | select(.name == "triage:needs-info")] | length > 0')
+          HAS_ANY_TRIAGE=$(echo "$LABELS_JSON" | jq -r \
+            '[.[] | select(.name | startswith("triage:"))] | length > 0')
+
+          if [ "$HAS_READY" == "true" ]; then
+            echo "Issue has triage:ready — skipping."
+            skip
+          fi
+
+          if [ "$HAS_ANY_TRIAGE" == "true" ] && [ "$HAS_NI" != "true" ]; then
+            echo "Issue has an unrecognised triage:* label — skipping."
+            skip
+          fi
+
+          if [ "$EVENT_ACTION" == "edited" ]; then
+            LAST_AT=$(
+              gh api --paginate "repos/$REPO/issues/$ISSUE_NUMBER/comments" \
+                --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- triage-bot -->"))) | .updated_at // .created_at' \
+                2>/dev/null | tail -n 1 || true
+            )
+
+            if [ -n "${LAST_AT:-}" ]; then
+              LAST_TS=$(date -d "$LAST_AT" +%s 2>/dev/null || echo "0")
+              NOW_TS=$(date +%s)
+              DIFF=$(( NOW_TS - LAST_TS ))
+              if [ "$DIFF" -lt 60 ]; then
+                echo "Last triage comment was ${DIFF}s ago (< 60 s) — throttling."
+                skip
+              fi
+            fi
+          fi
+
+          echo "should_run=true"  >> "$GITHUB_OUTPUT"
+          echo "rubric=$RUBRIC"   >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6.1.0
+        if: steps.gate.outputs.should_run == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Load rubric
+        id: rubric
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          RUBRIC: ${{ steps.gate.outputs.rubric }}
+        run: |
+          RUBRIC_FILE=".github/issue-quality/${RUBRIC}"
+          {
+            echo 'content<<RUBRIC_FENCE'
+            cat "$RUBRIC_FILE"
+            echo 'RUBRIC_FENCE'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Evaluate with Claude
+        id: claude_triage
+        if: steps.gate.outputs.should_run == 'true'
+        uses: anthropics/claude-code-action@v1.0.271
+        with:
+          anthropic_federation_rule_id: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          anthropic_service_account_id: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          anthropic_workspace_id: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          allowed_non_write_users: "*"
+          claude_args: >-
+            --allowedTools "Bash(gh issue view:*),Write"
+            --max-turns 8
+          prompt: |
+            You are the issue quality reviewer for the ai-repo-readiness-audit repository.
+
+            REPO: ${{ github.repository }}
+            ISSUE NUMBER: ${{ github.event.issue.number }}
+
+            ## Rubric
+
+            ${{ steps.rubric.outputs.content }}
+
+            ## Your task
+
+            1. Fetch the issue (read-only):
+
+            ```sh
+            gh issue view ${{ github.event.issue.number }} \
+              --repo ${{ github.repository }} \
+              --json title,body,labels
+            ```
+
+            2. Apply the rubric. Decide exactly one outcome: `ready` or `needs-info`.
+
+            3. Write ONLY this file (create or overwrite): `triage-result.json`
+
+            Schema (strict):
+            ```json
+            {
+              "decision": "ready",
+              "comment": "Markdown comment body for the issue author. Do not include the HTML marker."
+            }
+            ```
+
+            Rules:
+            - `decision` must be exactly `ready` or `needs-info`.
+            - `comment` must follow every instruction in the rubric (concrete asks, not vague feedback).
+            - Do NOT post comments, edit issues, or change labels. A later workflow step applies your JSON.
+            - If anything is unclear, use `"decision": "needs-info"`.
+
+      - name: Show Claude error
+        # The action hides Claude's output, so a failed run only says
+        # "is_error:true". Print the error text from the result message
+        # (not the full transcript) so the cause shows in the log.
+        if: >-
+          failure()
+          && steps.gate.outputs.should_run == 'true'
+          && steps.claude_triage.outputs.execution_file != ''
+        env:
+          EXEC_FILE: ${{ steps.claude_triage.outputs.execution_file }}
+        run: |
+          if [ ! -s "$EXEC_FILE" ]; then
+            echo "No Claude execution file at $EXEC_FILE."
+            exit 0
+          fi
+          MSG=$(jq -rs 'flatten | map(select(.type == "result")) | last | .result // empty' "$EXEC_FILE" 2>/dev/null || true)
+          if [ -z "$MSG" ]; then
+            MSG=$(jq -rs 'flatten | map(select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text) | last // empty' "$EXEC_FILE" 2>/dev/null || true)
+          fi
+          # Stop workflow commands so the printed text can't act as one.
+          STOP_TOKEN=$(openssl rand -hex 16)
+          echo "::stop-commands::${STOP_TOKEN}"
+          echo "Claude error text:"
+          printf '%s\n' "${MSG:-No error text in the execution file.}" | head -c 2000
+          echo
+          echo "::${STOP_TOKEN}::"
+
+      - name: Apply triage result
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+
+          RESULT_FILE="triage-result.json"
+          MARKER='<!-- triage-bot -->'
+          FALLBACK='Automated triage could not complete evaluation. Please make sure the issue includes the details in our templates (problem, repro or acceptance criteria, and done definition), then edit the issue so triage can re-run.'
+
+          if [ ! -f "$RESULT_FILE" ]; then
+            echo "Missing triage-result.json — treating as needs-info."
+            DECISION="needs-info"
+            COMMENT="$FALLBACK"
+          else
+            DECISION=$(jq -r '.decision // empty' "$RESULT_FILE")
+            COMMENT=$(jq -r '.comment // empty' "$RESULT_FILE")
+            if [ "$DECISION" != "ready" ] && [ "$DECISION" != "needs-info" ]; then
+              echo "Invalid decision '$DECISION' — falling back to needs-info."
+              DECISION="needs-info"
+            fi
+            if [ -z "$COMMENT" ]; then
+              COMMENT="$FALLBACK"
+            fi
+          fi
+
+          COMMENT=$(printf '%s\n' "$COMMENT" | grep -Fv "$MARKER" || true)
+          COMMENT=$(printf '%s\n\n%s\n' "$COMMENT" "$MARKER")
+
+          BODY_FILE=$(mktemp)
+          PAYLOAD_FILE=$(mktemp)
+          printf '%s' "$COMMENT" > "$BODY_FILE"
+          jq -n --rawfile body "$BODY_FILE" '{body: $body}' > "$PAYLOAD_FILE"
+
+          COMMENT_ID=$(
+            gh api --paginate "repos/$REPO/issues/$ISSUE_NUMBER/comments" \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- triage-bot -->"))) | .id' \
+              | tail -n 1 || true
+          )
+
+          if [ -n "${COMMENT_ID:-}" ]; then
+            gh api "repos/$REPO/issues/comments/$COMMENT_ID" \
+              --method PATCH \
+              --input "$PAYLOAD_FILE"
+          else
+            gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments" \
+              --method POST \
+              --input "$PAYLOAD_FILE"
+          fi
+          rm -f "$BODY_FILE" "$PAYLOAD_FILE"
+
+          if [ "$DECISION" = "ready" ]; then
+            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "triage:ready"
+            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "triage:needs-info" 2>/dev/null || true
+          else
+            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "triage:needs-info"
+            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "triage:ready" 2>/dev/null || true
+          fi
+
+      - name: Post triage-unavailable comment
+        if: >-
+          failure()
+          && steps.gate.outputs.should_run == 'true'
+          && github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          MARKER='<!-- triage-bot -->'
+          BODY="Automated triage is temporarily unavailable — will retry on the next eligible event (e.g. adding a qualifying label or editing the issue body).
+
+          ${MARKER}"
+          BODY_FILE=$(mktemp)
+          PAYLOAD_FILE=$(mktemp)
+          printf '%s\n' "$BODY" > "$BODY_FILE"
+          jq -n --rawfile body "$BODY_FILE" '{body: $body}' > "$PAYLOAD_FILE"
+
+          COMMENT_ID=$(
+            gh api --paginate "repos/$REPO/issues/$ISSUE_NUMBER/comments" \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- triage-bot -->"))) | .id' \
+              | tail -n 1 || true
+          )
+
+          if [ -n "${COMMENT_ID:-}" ]; then
+            gh api "repos/$REPO/issues/comments/$COMMENT_ID" \
+              --method PATCH \
+              --input "$PAYLOAD_FILE"
+          else
+            gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments" \
+              --method POST \
+              --input "$PAYLOAD_FILE"
+          fi
+          rm -f "$BODY_FILE" "$PAYLOAD_FILE"

@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fixture-repo — AI Native Repo Audit</title>
+<script>
+(function () {
+  try {
+    var theme = localStorage.getItem("ai-readiness-theme");
+    if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
+  } catch (e) {}
+})();
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f4f4f1;
+    --surface: #fcfcfb;
+    --surface-2: #f4f4f1;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #7a7873;
+    --hairline: rgba(11, 11, 11, 0.10);
+    --track: #e1e0d9;
+    --accent: #3d7c3a;
+    --pass: #3d7c3a;
+    --partial: #9a6540;
+    --not-yet: #6f6c64;
+    --na: #7a7873;
+    --tint: 16%;
+    --hatch: rgba(11, 11, 11, 0.06);
+    --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 4px 16px rgba(11, 11, 11, 0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0d0d0d;
+      --surface: #1a1a19;
+      --surface-2: #222220;
+      --ink: #f0efec;
+      --ink-2: #c3c2b7;
+      --muted: #898781;
+      --hairline: rgba(255, 255, 255, 0.10);
+      --track: #2c2c2a;
+      --accent: #74b86a;
+      --pass: #74b86a;
+      --partial: #d4a078;
+      --not-yet: #a8a49c;
+      --na: #898781;
+      --tint: 22%;
+      --hatch: rgba(255, 255, 255, 0.065);
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --surface-2: #222220;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --hairline: rgba(255, 255, 255, 0.10);
+    --track: #2c2c2a;
+    --accent: #74b86a;
+    --pass: #74b86a;
+    --partial: #d4a078;
+    --not-yet: #a8a49c;
+    --na: #898781;
+    --tint: 22%;
+    --hatch: rgba(255, 255, 255, 0.065);
+    --shadow: none;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4, p { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* status color is one Liatrio green, dark to light, so a low score reads as a path, not a grade;
+     it is carried by marks only and text stays in ink */
+  .s-pass    { --status: var(--pass); }
+  .s-partial { --status: var(--partial); }
+  .s-fail    { --status: var(--not-yet); }
+  .s-na      { --status: var(--na); }
+  .s-not-evaluated { --status: var(--muted); }
+  .check.s-not-evaluated { opacity: .62; }
+  .check.s-not-evaluated .pill { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
+  /* skipped by config: grey and hatched, never a status color; the scanner's verdict
+     stays readable beside it. "All checks" brings the colors back. */
+  .s-skipped { --status: var(--muted); }
+  .check.is-skipped, .criterion.all-skipped .crit-head, .seg.s-skipped, .swatch.s-skipped {
+    background-image: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 8px);
+  }
+  .seg.s-skipped, .swatch.s-skipped { background-color: var(--track); background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 1.5px, transparent 1.5px 4px); }
+  /* the verdict pill stays readable but grey while skipped */
+  .check.is-skipped > .pill { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--ink-2); }
+  .check.is-skipped > .pill .ico { color: var(--muted); }
+  .check.is-skipped h4 { color: var(--ink-2); flex: 0 1 auto; }
+  /* Skips-applied view: collapse to title + skip chip (why / evidence / fix stay in All checks). */
+  .check.is-skipped { align-items: center; padding-top: 12px; padding-bottom: 12px; }
+  .check.is-skipped .why,
+  .check.is-skipped .evidence,
+  .check.is-skipped .how-scored,
+  .check.is-skipped .fix { display: none; }
+  .check.is-skipped .evidence, .check.is-skipped .fix { color: var(--muted); }
+  .check.is-skipped .fix p { color: var(--muted); }
+  .check.is-skipped .fix { background: transparent; border-left: 2px solid var(--hairline); padding-left: 13px; }
+  .skip-chip { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px dashed var(--muted); border-radius: 8px; font-size: 12.5px; line-height: 1.4; overflow: hidden; }
+  .skip-chip-label { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 2px 8px 2px 7px; font-weight: 600; color: var(--ink-2); background: color-mix(in srgb, var(--muted) 14%, transparent); }
+  .skip-chip-label .ico { width: 12px; height: 12px; }
+  .skip-chip-reason { padding: 2px 9px; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+  .criterion.all-skipped { background: transparent; border-style: dashed; border-color: color-mix(in srgb, var(--muted) 55%, transparent); box-shadow: none; }
+  .criterion.all-skipped .crit-head { background-color: transparent; }
+  .criterion.all-skipped .crit-head h3 { color: var(--ink-2); }
+  /* Skipped rows always keep the hatch — even inside all-skipped criteria — so a
+     lone interactive skip matches a fully-skipped criterion when filters hide peers. */
+  :root:has(#view-all:checked) .check.is-skipped { background-image: none; }
+  :root:has(#view-all:checked) .criterion.all-skipped { background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow); }
+  :root:has(#view-all:checked) .criterion.all-skipped .crit-head { background: var(--surface-2); }
+  :root:has(#view-all:checked) .criterion.all-skipped .crit-head h3 { color: var(--ink); }
+  :root:has(#view-all:checked) .check.is-skipped h4 { color: var(--ink); }
+  :root:has(#view-all:checked) .check.is-skipped > .pill { background: color-mix(in srgb, var(--status) var(--tint), transparent); color: var(--ink); }
+  :root:has(#view-all:checked) .check.is-skipped > .pill .ico { color: var(--status); }
+  :root:has(#view-all:checked) .check.is-skipped .why,
+  :root:has(#view-all:checked) .check.is-skipped .evidence,
+  :root:has(#view-all:checked) .check.is-skipped .how-scored,
+  :root:has(#view-all:checked) .check.is-skipped .fix { display: revert; }
+  :root:has(#view-all:checked) .check.is-skipped .evidence { color: var(--ink-2); }
+  :root:has(#view-all:checked) .check.is-skipped .fix { background: var(--surface-2); border-left: 3px solid var(--status); padding-left: 12px; }
+  :root:has(#view-all:checked) .check.is-skipped .fix p { color: var(--ink); }
+
+  /* two score views; without :has() support the default view stays */
+  .v-skips { display: contents; }
+  .v-all { display: none; }
+  :root:has(#view-all:checked) .v-skips { display: none; }
+  :root:has(#view-all:checked) .v-all { display: contents; }
+  .view-switch { display: inline-flex; align-self: flex-start; gap: 2px; margin-top: 10px; padding: 2px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--hairline); font-size: 12px; }
+  .view-switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .view-switch label { padding: 3px 10px; border-radius: 999px; cursor: pointer; color: var(--ink-2); font-weight: 600; }
+  .view-switch input:checked + label { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--hairline); }
+  .view-switch input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .ico { width: 14px; height: 14px; flex-shrink: 0; color: var(--status); }
+
+  /* ── masthead ── */
+  .masthead { position: relative; padding: 48px 52px 28px 0; }
+  .theme-toggle {
+    position: absolute; top: 48px; right: 0;
+    width: 34px; height: 34px; padding: 0; border-radius: 999px;
+    border: 1px solid var(--hairline); background: var(--surface); color: var(--ink-2);
+    box-shadow: var(--shadow); cursor: pointer; display: grid; place-items: center;
+  }
+  .theme-toggle:hover { color: var(--ink); background: var(--surface-2); }
+  .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .theme-toggle svg { width: 16px; height: 16px; display: block; }
+  .theme-toggle .theme-sun { display: none; }
+  :root[data-theme="dark"] .theme-toggle .theme-moon { display: none; }
+  :root[data-theme="dark"] .theme-toggle .theme-sun { display: block; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .theme-toggle .theme-moon { display: none; }
+    :root:not([data-theme="light"]) .theme-toggle .theme-sun { display: block; }
+  }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .masthead h1 { font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; overflow-wrap: anywhere; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 14px 0 0; }
+  .meta div { display: flex; gap: 6px; font-size: 13px; }
+  .meta dt { color: var(--muted); }
+  .meta dd { margin: 0; color: var(--ink-2); font-weight: 500; }
+
+  /* ── cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+  }
+  .card-title { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+  /* ── summary ── */
+  .summary { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; }
+  .hero { padding: 28px; border-right: 1px solid var(--hairline); display: flex; flex-direction: column; justify-content: center; }
+  .hero-value { font-size: 64px; line-height: 1; font-weight: 650; letter-spacing: -.03em; margin: 10px 0 8px; }
+  .hero-note { font-size: 13px; color: var(--muted); }
+  .summary-body { padding: 28px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tile { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border: 1px solid transparent; transition: border-color .12s, box-shadow .12s; }
+  .tile:hover { border-color: var(--hairline); }
+  .tile.is-filter-on { border-color: color-mix(in srgb, var(--status) 50%, var(--hairline)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--status) 25%, transparent); }
+  .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tile-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+  .tile-value { font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
+  .narrative { color: var(--ink-2); font-size: 15px; max-width: 72ch; }
+
+  /* ── modes, filters, fix-next ── */
+  .mode-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 8px; }
+  .mode-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow); font-size: 13px; }
+  .mode-switch button { appearance: none; border: 0; background: transparent; cursor: pointer; padding: 7px 14px; border-radius: 999px; font: inherit; font-weight: 650; color: var(--ink-2); }
+  .mode-switch button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .mode-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .filter-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .filter-chip { appearance: none; border: 1px solid var(--hairline); background: var(--surface); border-radius: 999px; padding: 4px 10px; cursor: pointer; font: inherit; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+  .filter-chip[aria-pressed="true"] { color: var(--ink); border-color: color-mix(in srgb, var(--status) 55%, var(--hairline)); background: color-mix(in srgb, var(--status) 14%, var(--surface)); }
+  .filter-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .filter-clear { appearance: none; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; padding: 4px 2px; }
+  .filter-clear:hover { color: var(--ink); }
+  .filter-clear[hidden] { display: none; }
+  .bar.bar-filter .seg { cursor: pointer; }
+  .bar.bar-filter .seg.is-filter-on { outline: 2px solid var(--ink); outline-offset: 2px; z-index: 1; }
+  .bar.bar-filter .seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  body.mode-fix-next .full-only { display: none !important; }
+  body.mode-full .fix-next-only { display: none !important; }
+  .fix-next { margin-top: 20px; padding: 24px 28px 28px; }
+  .fix-next-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; align-items: baseline; }
+  .fix-next-intro { font-size: 14px; color: var(--ink-2); margin-top: 6px; max-width: 72ch; }
+  .fix-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+  .fix-card { background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .fix-card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .effort-size {
+    position: relative; display: inline-flex; align-items: center; padding: 1px 8px;
+    border: 1px solid var(--hairline); border-radius: 999px;
+    font: 600 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums;
+    color: var(--ink-2); cursor: help;
+  }
+  /* Open below the chip. Criterion used to use overflow:hidden (rounded corners); that clipped tips.
+     Fix-next chips sit on the left of a card → grow right. Check-row chips sit on the right → grow left. */
+  .effort-size[data-tip]:hover::after, .effort-size[data-tip]:focus-visible::after {
+    content: attr(data-tip);
+    position: absolute; top: calc(100% + 6px); bottom: auto; z-index: 40;
+    width: max-content; max-width: min(320px, 70vw); padding: 8px 10px;
+    border-radius: 8px; border: 1px solid var(--hairline);
+    background: var(--ink); color: var(--surface);
+    font: 500 12px/1.45 system-ui, -apple-system, sans-serif; font-variant-numeric: normal;
+    white-space: normal; text-align: left; box-shadow: var(--shadow);
+    pointer-events: none;
+  }
+  .fix-card .effort-size[data-tip]:hover::after, .fix-card .effort-size[data-tip]:focus-visible::after {
+    left: 0; right: auto;
+  }
+  .check .effort-size[data-tip]:hover::after, .check .effort-size[data-tip]:focus-visible::after {
+    left: auto; right: 0;
+  }
+  .fix-card-rank { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .fix-card h3 { font-size: 16px; font-weight: 650; letter-spacing: -.01em; line-height: 1.3; }
+  .fix-card .why, .check .why { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+  .fix-card .why::before, .check .why::before { content: "Why — "; font-weight: 700; color: var(--ink); letter-spacing: .01em; }
+  .fix-card .fix { margin-top: auto; flex-direction: column; gap: 4px; background: var(--surface); }
+  .fix-card-meta { font-size: 12px; color: var(--muted); }
+  .fix-card a.jump { font-size: 13px; font-weight: 650; color: var(--accent); align-self: flex-start; }
+  .fix-card a.jump:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .path-hint { margin-top: 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--hairline); background: var(--surface); display: grid; gap: 4px; }
+  .path-hint .label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .path-hint p { margin: 0; font-size: 14px; color: var(--ink-2); }
+  .path-hint strong { color: var(--ink); font-weight: 650; }
+  .check .why { margin: 2px 0 6px; }
+  .check.is-filtered-out { display: none !important; }
+  .criterion.is-filtered-out { display: none !important; }
+  .phase.is-filtered-out { display: none !important; }
+  .collapsed-bucket { margin-top: 12px; border: 1px dashed var(--hairline); border-radius: 12px; background: transparent; }
+  .collapsed-bucket > summary { list-style: none; cursor: pointer; padding: 12px 16px; font-size: 13px; font-weight: 650; color: var(--ink-2); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .collapsed-bucket > summary::-webkit-details-marker { display: none; }
+  .collapsed-bucket > summary::after { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .12s; flex-shrink: 0; }
+  .collapsed-bucket[open] > summary::after { transform: rotate(225deg); translate: 0 2px; }
+  .collapsed-bucket .checks { padding: 0 8px 8px; }
+
+  /* ── stacked bar ── */
+  .bar { display: flex; gap: 2px; height: 10px; width: 100%; }
+  .bar-empty { background: var(--track); border-radius: 0 4px 4px 0; }
+  .seg { position: relative; min-width: 4px; background: var(--status); }
+  .seg:last-child { border-radius: 0 4px 4px 0; }
+  .seg:hover { filter: brightness(1.12); }
+  .seg::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+    padding: 4px 8px; border-radius: 6px; white-space: nowrap;
+    background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity .12s;
+  }
+  .seg:hover::after { opacity: 1; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--status); }
+
+  /* ── journey overview ── */
+  .journey { margin-top: 20px; padding: 24px 28px 12px; }
+  .journey-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px 20px; }
+  .journey-intro { font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+  .journey ol { list-style: none; margin: 16px 0 0; padding: 0; }
+  .journey li + li { border-top: 1px solid var(--hairline); }
+  .journey-row {
+    display: grid; grid-template-columns: 32px minmax(180px, 1fr) minmax(200px, 1.6fr) 56px;
+    align-items: center; gap: 18px; padding: 14px 8px; margin: 0 -8px; border-radius: 10px;
+  }
+  a.journey-row:hover { background: var(--surface-2); }
+  .journey-name { display: flex; flex-direction: column; min-width: 0; }
+  .journey-name strong { font-weight: 600; }
+  .journey-name span { font-size: 13px; color: var(--muted); }
+  .journey-bar { display: flex; flex-direction: column; gap: 6px; }
+  .journey-meta { font-size: 12px; color: var(--muted); }
+  .journey-pct { text-align: right; font-weight: 650; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .is-empty .journey-name strong, .is-empty .journey-pct { color: var(--muted); }
+
+  .phase-num {
+    display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+    border: 2px solid var(--pc); font-size: 14px; font-weight: 700;
+  }
+  .is-empty .phase-num { border-color: var(--na); color: var(--muted); }
+
+  /* ── phase sections ── */
+  .phase { margin-top: 56px; scroll-margin-top: 24px; }
+  .phase, .journey-row { --pc: #52514e; }
+  .phase-head { display: flex; align-items: center; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--hairline); margin-bottom: 18px; }
+  .phase-head .phase-num { width: 40px; height: 40px; font-size: 16px; background: var(--pc); color: #fff; border: 0; }
+  .phase-title { flex: 1; min-width: 0; }
+  .phase-title h2 { font-size: 24px; font-weight: 700; letter-spacing: -.015em; }
+  .phase-title p { color: var(--muted); font-size: 14px; }
+  .phase-score { display: flex; flex-direction: column; align-items: flex-end; }
+  .phase-pct { font-size: 24px; font-weight: 650; }
+  .phase-sub { font-size: 12px; color: var(--muted); }
+
+  /* overflow:visible so effort-size tips aren't clipped; round the head/last row instead. */
+  .criterion { background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px; box-shadow: var(--shadow); overflow: visible; }
+  .criterion + .criterion { margin-top: 16px; }
+  .crit-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 14px 20px; background: var(--surface-2); border-bottom: 1px solid var(--hairline); border-radius: 14px 14px 0 0; }
+  .crit-head h3 { font-size: 16px; font-weight: 600; }
+  .crit-counts { margin-left: auto; display: flex; gap: 12px; }
+  .mini { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  /* ── check rows: identical layout for every check ── */
+  .checks { list-style: none; margin: 0; padding: 0; }
+  .check { display: grid; grid-template-columns: 84px 1fr; gap: 16px; padding: 18px 20px; }
+  .check + .check { border-top: 1px solid var(--hairline); }
+  .checks > .check:last-child { border-radius: 0 0 14px 14px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; align-self: start; justify-self: start;
+    font-size: 13px; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--status) var(--tint), transparent);
+    color: var(--ink);
+  }
+  .check-main { min-width: 0; }
+  .check-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+  .check-num { font: 500 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .check-head h4 { font-size: 15px; font-weight: 600; flex: 1 1 240px; }
+  .method {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 999px; border: 1px solid var(--hairline);
+    color: var(--ink-2); background: var(--surface-2); white-space: nowrap;
+  }
+  .method.script { color: var(--muted); }
+  .method.ai {
+    --method-fg: #5b4bc4;
+    border-color: color-mix(in srgb, var(--method-fg) 35%, var(--hairline));
+    color: var(--method-fg);
+  }
+  .method.hybrid {
+    --method-fg: #2471ad;
+    border-color: color-mix(in srgb, var(--method-fg) 40%, var(--hairline));
+    color: var(--method-fg);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .method.ai { --method-fg: #b5a8f0; }
+    :root:not([data-theme="light"]) .method.hybrid { --method-fg: #7eb6e8; }
+  }
+  :root[data-theme="dark"] .method.ai { --method-fg: #b5a8f0; }
+  :root[data-theme="dark"] .method.hybrid { --method-fg: #7eb6e8; }
+  .method-sparkle { font-size: 11px; line-height: 1; }
+  .evidence { margin-top: 6px; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
+  .how-scored {
+    margin-top: 8px; border: 1px solid var(--hairline); border-radius: 8px;
+    background: var(--surface-2);
+  }
+  .how-scored > summary {
+    cursor: pointer; list-style: none; padding: 8px 12px;
+    font-size: 12.5px; font-weight: 650; color: var(--ink-2);
+  }
+  .how-scored > summary::-webkit-details-marker { display: none; }
+  .how-scored > summary::after {
+    content: ""; float: right; width: 6px; height: 6px; margin-top: 4px;
+    border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+    transform: rotate(45deg);
+  }
+  .how-scored[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+  .facets { margin: 0; padding: 0 12px 12px; display: grid; gap: 6px; }
+  .facet {
+    display: grid; grid-template-columns: 7.5rem 1fr; gap: 8px;
+    font-size: 13px; padding: 6px 0; border-top: 1px dashed var(--hairline);
+  }
+  .facet:first-child { border-top: 0; padding-top: 0; }
+  .facet dt {
+    margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .05em;
+    text-transform: uppercase; color: var(--muted); padding-top: 2px;
+  }
+  .facet dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+  .fix { margin-top: 10px; padding: 8px 12px; border-radius: 0 8px 8px 0; border-left: 3px solid var(--status); background: var(--surface-2); font-size: 14px; display: flex; gap: 12px; }
+  .fix-label { flex-shrink: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+  .fix p { color: var(--ink); overflow-wrap: anywhere; }
+  .fix { position: relative; padding-right: 40px; }
+  .fix-copy { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+  .fix-copy:hover { color: var(--ink); background: color-mix(in srgb, var(--muted) 14%, transparent); }
+  .fix-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .fix-copy svg { width: 15px; height: 15px; display: block; }
+  .fix-copy .fix-copied-icon { display: none; }
+  .fix-copy.is-copied { color: var(--accent); }
+  .fix-copy.is-copied .fix-copy-icon { display: none; }
+  .fix-copy.is-copied .fix-copied-icon { display: block; }
+  .fix code, .check .evidence code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 14%, transparent); overflow-wrap: anywhere; }
+
+  /* ── applied config: neutral, reads as context rather than a status ── */
+  .config { margin-top: 20px; padding: 24px 28px; scroll-margin-top: 24px; }
+  .config-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .config code { font: 500 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  .config-path { padding: 2px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--hairline); color: var(--ink-2); }
+  .config-intro { font-size: 14px; color: var(--ink-2); margin-top: 6px; max-width: 72ch; }
+  .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 32px; margin-top: 18px; }
+  .config h3 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .config-skips { grid-column: 1 / -1; }
+  .config-skips summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 2px 0; }
+  .config-skips summary::-webkit-details-marker { display: none; }
+  .config-skips summary h3 { margin: 0; }
+  .config-skips summary:hover h3, .config-skips summary:focus-visible h3 { color: var(--ink-2); }
+  .config-skips summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .config-count { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--hairline); color: var(--ink-2); }
+  .config-toggle { font-size: 12px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .config-toggle::before { content: "Show"; }
+  .config-toggle::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+  .config-skips[open] .config-toggle::before { content: "Hide"; }
+  .config-skips[open] .config-toggle::after { transform: translateY(1px) rotate(-135deg); }
+  .config-skips[open] summary { margin-bottom: 10px; }
+  @media print { .config-skips > ul { display: flex; } }
+  .config dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 14px; }
+  .config dt { color: var(--muted); }
+  .config dd { margin: 0; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+  .config-mode { font-size: 12px; color: var(--muted); }
+  .config-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .config-checks li { display: grid; grid-template-columns: 76px 1fr; align-items: baseline; gap: 10px; }
+  .config-checks li:has(> .config-status) { grid-template-columns: 16px 1fr; }
+  .config-status .ico { transform: translateY(2px); color: var(--muted); }
+  .config-checks li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .config-checks .pill { font-size: 12px; padding: 1px 8px 1px 6px; }
+  .config-checks a:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .config-discrepancies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .config-discrepancies li { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+  .config-discrepancies li > span { color: var(--ink-2); }
+  .config-warnings { margin-top: 18px; padding: 10px 14px; border-left: 3px solid var(--na); border-radius: 0 8px 8px 0; background: var(--surface-2); }
+  .config-warnings summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .config-warnings ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+  .check { scroll-margin-top: 24px; }
+  .check:target { background: var(--surface-2); }
+
+  .footer { margin: 56px 0 48px; padding-top: 18px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--muted); }
+
+  /* ── narrow screens ── */
+  @media (max-width: 760px) {
+    .wrap { padding: 0 16px; }
+    .masthead { padding-top: 32px; }
+    .theme-toggle { top: 32px; }
+    .masthead h1 { font-size: 26px; }
+    .summary { grid-template-columns: 1fr; }
+    .hero { border-right: 0; border-bottom: 1px solid var(--hairline); padding: 22px; }
+    .hero-value { font-size: 52px; }
+    .summary-body { padding: 22px; }
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .journey { padding: 20px 18px 8px; }
+    .config { padding: 20px 18px; }
+    .journey-row { grid-template-columns: 32px 1fr auto; gap: 8px 12px; }
+    .journey-bar { grid-column: 2 / -1; grid-row: 2; }
+    .journey-pct { grid-column: 3; grid-row: 1; }
+    .phase-title h2 { font-size: 20px; }
+    .crit-head { padding: 12px 16px; }
+    .crit-counts { margin-left: 0; width: 100%; }
+    .check { grid-template-columns: 1fr; gap: 10px; padding: 16px; }
+    .fix { flex-direction: column; gap: 2px; }
+    .fix-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── phase menu (Full report): appears once the ARM journey card scrolls away ── */
+  .phase-nav { display: none; }
+  @media screen {
+    body.mode-full .phase-nav {
+      display: block; position: fixed; z-index: 5; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px; box-shadow: var(--shadow);
+      opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-8px);
+      transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s;
+    }
+    body.mode-full.phase-nav-on .phase-nav {
+      opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+  }
+  .phase-nav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .phase-nav-link { --pc: #52514e; display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; color: var(--ink-2); font-size: 13.5px; text-decoration: none; }
+  .phase-nav-link:hover { background: var(--surface-2); color: var(--ink); }
+  .phase-nav-link[aria-current="true"] { background: var(--surface-2); color: var(--ink); font-weight: 650; box-shadow: inset 3px 0 0 var(--pc); }
+  .phase-nav-link .phase-num { width: 22px; height: 22px; font-size: 11.5px; }
+  .phase-nav-link[aria-current="true"] .phase-num { background: var(--pc); border-color: var(--pc); color: #fff; }
+  .phase-nav-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phase-nav-pct { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .phase-nav-link.is-filtered-out { opacity: .5; }
+  /* Wide: names and scores in the left margin. The content column is 1080px. */
+  @media screen and (min-width: 1528px) {
+    body.mode-full .phase-nav { left: calc((100vw - 1080px) / 2 - 216px); width: 200px; padding: 8px; }
+  }
+  /* Medium: a rail of phase numbers; the name shows on hover. */
+  @media screen and (min-width: 1200px) and (max-width: 1527.98px) {
+    body.mode-full .phase-nav { left: calc((100vw - 1080px) / 2 - 52px); width: 44px; padding: 5px; }
+    body.mode-full .phase-nav-link { grid-template-columns: 24px; justify-content: center; padding: 5px 4px; }
+    body.mode-full .phase-nav-link[aria-current="true"] { box-shadow: none; }
+    body.mode-full .phase-nav-name, body.mode-full .phase-nav-pct { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  }
+  /* Narrow: a bar of phase chips across the top that scrolls sideways. */
+  @media screen and (max-width: 1199.98px) {
+    body.mode-full .phase-nav {
+      top: 0; left: 0; right: 0; max-height: none; overflow: visible; padding: 8px 24px; border-radius: 0; border-width: 0 0 1px;
+      background: color-mix(in srgb, var(--page) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      transform: translateY(-100%);
+    }
+    body.mode-full .phase-nav ol { position: relative; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+    body.mode-full .phase-nav ol::-webkit-scrollbar { display: none; }
+    body.mode-full .phase-nav li { flex: none; }
+    body.mode-full .phase-nav-link { display: flex; padding: 4px 10px 4px 5px; gap: 6px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--surface); white-space: nowrap; font-size: 13px; }
+    body.mode-full .phase-nav-link[aria-current="true"] { box-shadow: none; border-color: var(--pc); }
+    body.mode-full .phase-nav-name { overflow: visible; }
+    /* Leave room for the bar when jumping to a phase or a check. */
+    body.mode-full .phase, body.mode-full .check { scroll-margin-top: 64px; }
+  }
+  @media screen and (max-width: 760px) {
+    body.mode-full .phase-nav { padding: 8px 16px; }
+    body.mode-full .phase-nav-pct { display: none; }
+  }
+
+  /* Skip edit UI: hidden until serve-report sets html.interactive-skips */
+  .skip-action { display: none; }
+  html.interactive-skips .skip-action {
+    display: inline-flex; align-items: center; margin-left: auto; flex: 0 0 auto;
+    font: inherit; font-size: 12px; font-weight: 500; line-height: 1.2;
+    padding: 4px 8px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--hairline); background: var(--surface); color: var(--ink-2);
+  }
+  html.interactive-skips .skip-action:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 22%, transparent); }
+  html.interactive-skips .skip-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  html.interactive-skips .skip-action:disabled { opacity: 0.55; cursor: wait; }
+  /* Reset UA dialog chrome (white border/background) — we paint the overlay ourselves.
+     display:grid on .skip-dialog overrides the UA closed-dialog display:none, so hide
+     closed dialogs explicitly. */
+  .skip-dialog:not([open]) { display: none; }
+  .skip-dialog {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+    width: 100%; max-width: none; height: 100%; max-height: none; margin: 0;
+    padding: 24px; border: 0; outline: none; color: inherit;
+    background: color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  .skip-dialog::backdrop { background: transparent; }
+  .skip-dialog-panel {
+    width: min(420px, 100%); background: var(--surface); color: var(--ink);
+    border-radius: 12px; box-shadow: var(--shadow); padding: 20px 20px 16px;
+    border: 1px solid var(--hairline);
+  }
+  .skip-dialog-panel h2 { margin: 0 0 6px; font-size: 17px; }
+  .skip-dialog-panel p { margin: 0 0 12px; color: var(--ink-2); font-size: 14px; }
+  .skip-dialog-panel label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .skip-dialog-panel textarea {
+    width: 100%; min-height: 88px; resize: vertical; box-sizing: border-box;
+    font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--hairline); background: var(--surface-2); color: var(--ink);
+  }
+  .skip-dialog-panel textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .skip-dialog-error { color: #a83254; font-size: 13px; min-height: 1.2em; margin: 8px 0 0; }
+  .skip-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .skip-dialog-actions button {
+    font: inherit; font-size: 13px; font-weight: 500; padding: 7px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--hairline); background: var(--surface); color: var(--ink);
+  }
+  .skip-dialog-actions button.skip-dialog-confirm { background: var(--accent); color: var(--surface); border-color: transparent; }
+  .skip-dialog-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media print {
+    body { background: #fff; }
+    .card, .criterion { box-shadow: none; }
+    .check, .crit-head, .journey-row { break-inside: avoid; }
+    .phase { break-before: page; }
+    .view-switch, .mode-bar, .theme-toggle, .fix-copy, .skip-action, .skip-dialog { display: none !important; }
+    .fix { padding-right: 12px; }
+    body.mode-fix-next .full-only { display: block !important; }
+    body.mode-fix-next .phase-nav, body.mode-full .phase-nav { display: none !important; }
+    body.mode-full .fix-next-only { display: block !important; }
+  }
+</style>
+</head>
+<body class="mode-fix-next">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pass" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" style="stroke: var(--surface)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-partial" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 1a7 7 0 0 1 0 14z" fill="currentColor"/></symbol>
+  <symbol id="i-fail" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-na" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 8h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-skipped" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.4 12.6L12.6 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-not-evaluated" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/></symbol>
+</svg>
+
+<main class="wrap">
+  <header class="masthead">
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme">
+      <svg class="theme-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.4 1.7a5.7 5.7 0 1 0 4.9 8.2A4.7 4.7 0 0 1 9.4 1.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <svg class="theme-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.4v1.7M8 12.9v1.7M1.4 8h1.7M12.9 8h1.7M3.3 3.3l1.2 1.2M11.5 11.5l1.2 1.2M3.3 12.7l1.2-1.2M11.5 4.5l1.2-1.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+    <div class="eyebrow">AI native repo audit</div>
+    <h1>fixture-repo</h1>
+    <dl class="meta">
+      <div><dt>Generated</dt><dd>(date)</dd></div>
+      <div><dt>Harnesses</dt><dd>claude-code, cursor</dd></div>
+      <div><dt>Model</dt><dd>test-model</dd></div>
+      <div><dt>Run time</dt><dd>4m 12s</dd></div>
+      <div><dt>Engine</dt><dd>1111111</dd></div>
+      <div><dt>monorepo</dt><dd>No</dd></div>
+      <div><dt>sections</dt><dd>all</dd></div>
+      
+    </dl>
+  </header>
+
+  <section class="card summary" aria-label="Summary">
+    <div class="hero">
+      <span class="card-title">Overall readiness</span>
+      
+      <span class="hero-value">50%</span>
+      <span class="hero-note">7 checks</span>
+    </div>
+    <div class="summary-body">
+      <div class="tiles" id="summary-tiles">
+          <div class="tile s-pass" role="button" tabindex="0" data-filter="pass" aria-pressed="false">
+            <span class="tile-label s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</span>
+            <span class="tile-value">2</span>
+          </div>
+          <div class="tile s-partial" role="button" tabindex="0" data-filter="partial" aria-pressed="false">
+            <span class="tile-label s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span>
+            <span class="tile-value">2</span>
+          </div>
+          <div class="tile s-fail" role="button" tabindex="0" data-filter="fail" aria-pressed="false">
+            <span class="tile-label s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>Not yet</span>
+            <span class="tile-value">2</span>
+          </div>
+      </div>
+      <div class="bar bar-filter" role="group" aria-label="2 Pass, 2 Partial, 2 Not yet. Click a segment to filter."><span class="seg s-pass" style="flex-grow:2" data-tip="2 Pass" data-filter="pass" tabindex="0" role="button" aria-pressed="false" aria-label="2 Pass"></span><span class="seg s-partial" style="flex-grow:2" data-tip="2 Partial" data-filter="partial" tabindex="0" role="button" aria-pressed="false" aria-label="2 Partial"></span><span class="seg s-fail" style="flex-grow:2" data-tip="2 Not yet" data-filter="fail" tabindex="0" role="button" aria-pressed="false" aria-label="2 Not yet"></span></div>
+      <p class="narrative">Strong foundations; handoff needs work.</p>
+    </div>
+  </section>
+
+  <div class="mode-bar">
+    <div class="mode-switch" role="group" aria-label="Report mode">
+      <button type="button" id="mode-fix-next" aria-pressed="true">Fix next</button>
+      <button type="button" id="mode-full" aria-pressed="false">Full report</button>
+    </div>
+    <div class="filter-chip-row" aria-label="Status filters">
+      <span class="sr">Filter by status</span>
+      <button type="button" class="filter-chip s-pass" data-filter="pass" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</button>
+      <button type="button" class="filter-chip s-partial" data-filter="partial" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</button>
+      <button type="button" class="filter-chip s-fail" data-filter="fail" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>Not yet</button>
+      <button type="button" class="filter-clear" id="filter-clear" hidden>Clear filters</button>
+    </div>
+  </div>
+
+  <section class="card fix-next fix-next-only" id="fix-next" aria-label="Next fixes">
+    <div class="fix-next-top">
+      <h2 class="card-title">Do these three now</h2>
+    </div>
+    <p class="fix-next-intro">Smallest effort first (when sized) — short remediations you can finish one at a time. The path hint below keeps you oriented to the earliest unfinished phase.</p>
+    <div class="fix-grid">
+      <article class="fix-card s-partial">
+        <div class="fix-card-top">
+          <span class="fix-card-rank">Fix 1</span>
+          <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span>
+        </div>
+        <h3>#999 A check with no ARM criterion</h3>
+        <p class="fix-card-meta">Other</p>
+        
+        <div class="fix"><span class="fix-label">Remediation</span><p>Map it.</p><button type="button" class="fix-copy" data-copy="Map it." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <a class="jump" href="#check-999" data-jump-check="999">Open in full report →</a>
+      </article>
+      <article class="fix-card s-fail">
+        <div class="fix-card-top">
+          <span class="fix-card-rank">Fix 2</span>
+          <span class="pill s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>Not yet</span>
+        </div>
+        <h3>#44 Tests run in under 5 minutes</h3>
+        <p class="fix-card-meta">Tight Loops</p>
+        <p class="why">Strict type settings, with escape hatches kept rare, turn many of an agent's mistakes into errors it can see and fix itself.</p>
+        <div class="fix"><span class="fix-label">Remediation</span><p>Add a test script.</p><button type="button" class="fix-copy" data-copy="Add a test script." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <a class="jump" href="#check-44" data-jump-check="44">Open in full report →</a>
+      </article>
+      <article class="fix-card s-partial">
+        <div class="fix-card-top">
+          <span class="fix-card-rank">Fix 3</span>
+          <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span>
+        </div>
+        <h3>#10 AGENTS.md exists</h3>
+        <p class="fix-card-meta">Wayfinding</p>
+        <p class="why">When AGENTS.md is the one instruction file every harness reads, every agent gets the same instructions and no copy drifts.</p>
+        <div class="fix"><span class="fix-label">Remediation</span><p>Trim AGENTS.md below 300 lines.</p><button type="button" class="fix-copy" data-copy="Trim AGENTS.md below 300 lines." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <a class="jump" href="#check-10" data-jump-check="10">Open in full report →</a>
+      </article>
+    </div>
+    <aside class="path-hint" id="path-hint">
+      <span class="label">Stay on path</span>
+      <p><strong>Wayfinding</strong> is the earliest phase still open (50%). Clearing <a href="#check-10" data-jump-check="10">#10 AGENTS.md exists</a> keeps the journey honest before chasing later-phase wins.</p>
+    </aside>
+  </section>
+  <section class="card journey full-only" id="journey" aria-label="ARM journey">
+    <div class="journey-top">
+      <h2 class="card-title">ARM journey</h2>
+      <div class="legend"><span class="legend-item"><span class="swatch s-pass"></span>Pass</span><span class="legend-item"><span class="swatch s-partial"></span>Partial</span><span class="legend-item"><span class="swatch s-fail"></span>Not yet</span></div>
+    </div>
+    <p class="journey-intro">Checks grouped by Agent-Ready Mapping phase. A repo moves through the phases in order; each one makes the next safe to attempt.</p>
+    <ol>
+        <li>
+          <a href="#phase-1" class="journey-row" style="--pc:#2a7f5f">
+            <span class="phase-num">1</span>
+            <span class="journey-name"><strong>Foundations</strong><span>It builds and runs for anyone</span></span>
+            <span class="journey-bar">
+              <div class="bar" role="img" aria-label="1 Pass, 0 Partial, 0 Not yet"><span class="seg s-pass" style="flex-grow:1" data-tip="1 Pass"></span></div>
+              <span class="journey-meta">1 check · 1 of 9 criteria covered</span>
+            </span>
+            <span class="journey-pct">100%</span>
+          </a>
+        </li>
+        <li>
+          <a href="#phase-2" class="journey-row" style="--pc:#2471ad">
+            <span class="phase-num">2</span>
+            <span class="journey-name"><strong>Wayfinding</strong><span>An agent can orient itself</span></span>
+            <span class="journey-bar">
+              <div class="bar" role="img" aria-label="0 Pass, 1 Partial, 0 Not yet"><span class="seg s-partial" style="flex-grow:1" data-tip="1 Partial"></span></div>
+              <span class="journey-meta">1 check · 1 of 8 criteria covered</span>
+            </span>
+            <span class="journey-pct">50%</span>
+          </a>
+        </li>
+        <li>
+          <a href="#phase-3" class="journey-row" style="--pc:#5b4bc4">
+            <span class="phase-num">3</span>
+            <span class="journey-name"><strong>Tight Loops</strong><span>Fast, deterministic feedback</span></span>
+            <span class="journey-bar">
+              <div class="bar" role="img" aria-label="0 Pass, 0 Partial, 1 Not yet"><span class="seg s-fail" style="flex-grow:1" data-tip="1 Not yet"></span></div>
+              <span class="journey-meta">1 check · 1 of 9 criteria covered</span>
+            </span>
+            <span class="journey-pct">0%</span>
+          </a>
+        </li>
+        <li>
+          <a href="#phase-4" class="journey-row" style="--pc:#b05d14">
+            <span class="phase-num">4</span>
+            <span class="journey-name"><strong>Safe Passage</strong><span>Mistakes are contained</span></span>
+            <span class="journey-bar">
+              <div class="bar" role="img" aria-label="1 Pass, 0 Partial, 0 Not yet"><span class="seg s-pass" style="flex-grow:1" data-tip="1 Pass"></span></div>
+              <span class="journey-meta">1 check · 1 of 8 criteria covered</span>
+            </span>
+            <span class="journey-pct">100%</span>
+          </a>
+        </li>
+        <li>
+          <a href="#phase-5" class="journey-row" style="--pc:#a83254">
+            <span class="phase-num">5</span>
+            <span class="journey-name"><strong>Handoff</strong><span>Work can be delegated</span></span>
+            <span class="journey-bar">
+              <div class="bar" role="img" aria-label="0 Pass, 0 Partial, 1 Not yet"><span class="seg s-fail" style="flex-grow:1" data-tip="1 Not yet"></span></div>
+              <span class="journey-meta">1 check · 1 of 8 criteria covered</span>
+            </span>
+            <span class="journey-pct">0%</span>
+          </a>
+        </li>
+        <li>
+          <a href="#phase-6" class="journey-row" style="--pc:#3f7d12">
+            <span class="phase-num">6</span>
+            <span class="journey-name"><strong>Momentum</strong><span>The repo keeps improving</span></span>
+            <span class="journey-bar">
+              <div class="bar" role="img" aria-label="0 Pass, 0 Partial, 0 Not yet"></div>
+              <span class="journey-meta">1 check · 1 of 7 criteria covered</span>
+            </span>
+            <span class="journey-pct">—</span>
+          </a>
+        </li>
+    </ol>
+  </section>
+  <nav class="phase-nav full-only" id="phase-nav" aria-label="Phases">
+    <ol>
+      <li><a href="#phase-1" class="phase-nav-link" title="Foundations" style="--pc:#2a7f5f">
+        <span class="phase-num">1</span>
+        <span class="phase-nav-name">Foundations</span>
+        <span class="phase-nav-pct">100%</span>
+      </a></li>
+      <li><a href="#phase-2" class="phase-nav-link" title="Wayfinding" style="--pc:#2471ad">
+        <span class="phase-num">2</span>
+        <span class="phase-nav-name">Wayfinding</span>
+        <span class="phase-nav-pct">50%</span>
+      </a></li>
+      <li><a href="#phase-3" class="phase-nav-link" title="Tight Loops" style="--pc:#5b4bc4">
+        <span class="phase-num">3</span>
+        <span class="phase-nav-name">Tight Loops</span>
+        <span class="phase-nav-pct">0%</span>
+      </a></li>
+      <li><a href="#phase-4" class="phase-nav-link" title="Safe Passage" style="--pc:#b05d14">
+        <span class="phase-num">4</span>
+        <span class="phase-nav-name">Safe Passage</span>
+        <span class="phase-nav-pct">100%</span>
+      </a></li>
+      <li><a href="#phase-5" class="phase-nav-link" title="Handoff" style="--pc:#a83254">
+        <span class="phase-num">5</span>
+        <span class="phase-nav-name">Handoff</span>
+        <span class="phase-nav-pct">0%</span>
+      </a></li>
+      <li><a href="#phase-6" class="phase-nav-link" title="Momentum" style="--pc:#3f7d12">
+        <span class="phase-num">6</span>
+        <span class="phase-nav-name">Momentum</span>
+        <span class="phase-nav-pct">—</span>
+      </a></li>
+    </ol>
+  </nav>
+
+
+    <section class="phase full-only" id="phase-1" style="--pc:#2a7f5f">
+      
+      <header class="phase-head">
+        <span class="phase-num">1</span>
+        <div class="phase-title">
+          <h2>Foundations</h2>
+          <p>It builds and runs for anyone</p>
+        </div>
+        <div class="phase-score">
+          <span class="phase-pct">100%</span>
+          <span class="phase-sub">1 check</span>
+        </div>
+      </header>
+      
+      <article class="criterion">
+        <header class="crit-head">
+          <h3>Front-door README</h3>
+          <span class="crit-counts"><span class="mini s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>1<span class="sr"> Pass</span></span></span>
+        </header>
+        <ol class="checks">
+        </ol>
+        <details class="collapsed-bucket">
+          <summary>Hidden by default · 1 passed</summary>
+          <ol class="checks">
+          <li class="check s-pass" data-check="1" data-check-id="front-door-readme" data-status="pass" data-method="hybrid" id="check-1">
+            <span class="pill s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</span>
+            <div class="check-main">
+              <div class="check-head">
+                <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
+                <span class="check-num">#1</span>
+                <h4>Repo builds from a clean clone</h4>
+                
+              </div>
+              <p class="why">Agents need a front door that orients humans and tools before they dig into the tree.</p>
+              <p class="evidence">npm ci &amp;&amp; npm test succeeded.</p>
+              <details class="how-scored">
+                <summary>Show what we checked</summary>
+                <dl class="facets">
+                  <div class="facet"><dt>Checked</dt><dd>Facts: foundations.readme.path, foundations.readme.non_blank_lines, foundations.readme.headings, foundations.readme.signals</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>npm ci &amp;&amp; npm test succeeded.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: npm ci &amp;&amp; npm test succeeded.</dd></div>
+                </dl>
+              </details>
+              
+            </div>
+          </li>
+          </ol>
+        </details>
+      </article>
+    </section>
+    <section class="phase full-only" id="phase-2" style="--pc:#2471ad">
+      
+      <header class="phase-head">
+        <span class="phase-num">2</span>
+        <div class="phase-title">
+          <h2>Wayfinding</h2>
+          <p>An agent can orient itself</p>
+        </div>
+        <div class="phase-score">
+          <span class="phase-pct">50%</span>
+          <span class="phase-sub">1 check</span>
+        </div>
+      </header>
+      
+      <article class="criterion">
+        <header class="crit-head">
+          <h3>Agent briefing file</h3>
+          <span class="crit-counts"><span class="mini s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>1<span class="sr"> Partial</span></span></span>
+        </header>
+        <ol class="checks">
+          <li class="check s-partial" data-check="10" data-check-id="agents-md-only-instruction-file" data-status="partial" data-method="script" id="check-10">
+            <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span>
+            <div class="check-main">
+              <div class="check-head">
+                <span class="method script" title="How this check was scored">Script</span>
+                <span class="check-num">#10</span>
+                <h4>AGENTS.md exists</h4>
+                <button type="button" class="skip-action skip-mark" data-skip-mark="agents-md-only-instruction-file" aria-label="Mark #10 as does not apply">Doesn't apply</button>
+              </div>
+              <p class="why">When AGENTS.md is the one instruction file every harness reads, every agent gets the same instructions and no copy drifts.</p>
+              <p class="evidence">AGENTS.md is 410 lines.</p>
+              <details class="how-scored">
+                <summary>Show what we checked</summary>
+                <dl class="facets">
+                  <div class="facet"><dt>Checked</dt><dd>Facts: briefing.setup, briefing.harnesses, briefing.harness_source</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>AGENTS.md is 410 lines.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: AGENTS.md is 410 lines.</dd></div>
+                </dl>
+              </details>
+              <div class="fix"><span class="fix-label">Remediation</span><p>Trim AGENTS.md below 300 lines.</p><button type="button" class="fix-copy" data-copy="Trim AGENTS.md below 300 lines." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+            </div>
+          </li>
+        </ol>
+      </article>
+    </section>
+    <section class="phase full-only" id="phase-3" style="--pc:#5b4bc4">
+      
+      <header class="phase-head">
+        <span class="phase-num">3</span>
+        <div class="phase-title">
+          <h2>Tight Loops</h2>
+          <p>Fast, deterministic feedback</p>
+        </div>
+        <div class="phase-score">
+          <span class="phase-pct">0%</span>
+          <span class="phase-sub">1 check</span>
+        </div>
+      </header>
+      
+      <article class="criterion">
+        <header class="crit-head">
+          <h3>Type safety</h3>
+          <span class="crit-counts"><span class="mini s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>1<span class="sr"> Not yet</span></span></span>
+        </header>
+        <ol class="checks">
+          <li class="check s-fail" data-check="44" data-check-id="strict-types" data-status="fail" data-method="script" id="check-44">
+            <span class="pill s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>Not yet</span>
+            <div class="check-main">
+              <div class="check-head">
+                <span class="method script" title="How this check was scored">Script</span>
+                <span class="check-num">#44</span>
+                <h4>Tests run in under 5 minutes</h4>
+                <button type="button" class="skip-action skip-mark" data-skip-mark="strict-types" aria-label="Mark #44 as does not apply">Doesn't apply</button>
+              </div>
+              <p class="why">Strict type settings, with escape hatches kept rare, turn many of an agent's mistakes into errors it can see and fix itself.</p>
+              <p class="evidence">No test command found.</p>
+              <details class="how-scored">
+                <summary>Show what we checked</summary>
+                <dl class="facets">
+                  <div class="facet"><dt>Checked</dt><dd>Facts: tight-loops.apps[].ecosystems, tight-loops.apps[].types</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>No test command found.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Fail based on: No test command found.</dd></div>
+                </dl>
+              </details>
+              <div class="fix"><span class="fix-label">Remediation</span><p>Add a test script.</p><button type="button" class="fix-copy" data-copy="Add a test script." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+            </div>
+          </li>
+        </ol>
+      </article>
+    </section>
+    <section class="phase full-only" id="phase-4" style="--pc:#b05d14">
+      
+      <header class="phase-head">
+        <span class="phase-num">4</span>
+        <div class="phase-title">
+          <h2>Safe Passage</h2>
+          <p>Mistakes are contained</p>
+        </div>
+        <div class="phase-score">
+          <span class="phase-pct">100%</span>
+          <span class="phase-sub">1 check</span>
+        </div>
+      </header>
+      
+      <article class="criterion">
+        <header class="crit-head">
+          <h3>Secrets never in code</h3>
+          <span class="crit-counts"><span class="mini s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>1<span class="sr"> Pass</span></span></span>
+        </header>
+        <ol class="checks">
+        </ol>
+        <details class="collapsed-bucket">
+          <summary>Hidden by default · 1 passed</summary>
+          <ol class="checks">
+          <li class="check s-pass" data-check="60" data-check-id="secrets-out-of-code" data-status="pass" data-method="script" id="check-60">
+            <span class="pill s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</span>
+            <div class="check-main">
+              <div class="check-head">
+                <span class="method script" title="How this check was scored">Script</span>
+                <span class="check-num">#60</span>
+                <h4>Secrets are not committed</h4>
+                
+              </div>
+              <p class="why">A secret in the repo is readable by every agent and tool that works in it, so secrets belong in a manager, encrypted store or CI secrets.</p>
+              <p class="evidence">No secret files tracked.</p>
+              <details class="how-scored">
+                <summary>Show what we checked</summary>
+                <dl class="facets">
+                  <div class="facet"><dt>Checked</dt><dd>Facts: safe-passage.secrets.committed_files, safe-passage.secrets.token_hits, safe-passage.secrets.tracked_env_files, safe-passage.secrets.env_ignored, safe-passage.secrets.managers, safe-passage.scan.truncated</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>No secret files tracked.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: No secret files tracked.</dd></div>
+                </dl>
+              </details>
+              
+            </div>
+          </li>
+          </ol>
+        </details>
+      </article>
+    </section>
+    <section class="phase full-only" id="phase-5" style="--pc:#a83254">
+      
+      <header class="phase-head">
+        <span class="phase-num">5</span>
+        <div class="phase-title">
+          <h2>Handoff</h2>
+          <p>Work can be delegated</p>
+        </div>
+        <div class="phase-score">
+          <span class="phase-pct">0%</span>
+          <span class="phase-sub">1 check</span>
+        </div>
+      </header>
+      
+      <article class="criterion">
+        <header class="crit-head">
+          <h3>Well-shaped tickets</h3>
+          <span class="crit-counts"><span class="mini s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>1<span class="sr"> Not yet</span></span></span>
+        </header>
+        <ol class="checks">
+          <li class="check s-fail" data-check="74" data-check-id="issue-acceptance-criteria" data-status="fail" data-method="script" id="check-74">
+            <span class="pill s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>Not yet</span>
+            <div class="check-main">
+              <div class="check-head">
+                <span class="method script" title="How this check was scored">Script</span>
+                <span class="check-num">#74</span>
+                <h4>PR template exists</h4>
+                <button type="button" class="skip-action skip-mark" data-skip-mark="issue-acceptance-criteria" aria-label="Mark #74 as does not apply">Doesn't apply</button>
+              </div>
+              <p class="why">Acceptance criteria in the issue template tell an agent when a ticket is finished.</p>
+              <p class="evidence">Blocked: the GitHub API was unreachable, so branch rules could not be read.</p>
+              <details class="how-scored">
+                <summary>Show what we checked</summary>
+                <dl class="facets">
+                  <div class="facet"><dt>Checked</dt><dd>Facts: answers.planning_workflow, handoff.issue_templates.templates, handoff.issue_templates.with_criteria</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>Blocked: the GitHub API was unreachable, so branch rules could not be read.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Fail based on: Blocked: the GitHub API was unreachable, so branch rules could not be read.</dd></div>
+                </dl>
+              </details>
+              <div class="fix"><span class="fix-label">Remediation</span><p>Add .github/pull_request_template.md.</p><button type="button" class="fix-copy" data-copy="Add .github/pull_request_template.md." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+            </div>
+          </li>
+        </ol>
+      </article>
+    </section>
+    <section class="phase full-only" id="phase-6" style="--pc:#3f7d12">
+      
+      <header class="phase-head">
+        <span class="phase-num">6</span>
+        <div class="phase-title">
+          <h2>Momentum</h2>
+          <p>The repo keeps improving</p>
+        </div>
+        <div class="phase-score">
+          <span class="phase-pct">—</span>
+          <span class="phase-sub">1 check</span>
+        </div>
+      </header>
+      
+      <article class="criterion">
+        <header class="crit-head">
+          <h3>Agents in the commit history</h3>
+          <span class="crit-counts"><span class="mini s-na"><svg class="ico" aria-hidden="true"><use href="#i-na"/></svg>1<span class="sr"> N/A</span></span></span>
+        </header>
+        <ol class="checks">
+        </ol>
+        <details class="collapsed-bucket">
+          <summary>Hidden by default · 1 N/A</summary>
+          <ol class="checks">
+          <li class="check s-na" data-check="85" data-check-id="agents-in-history" data-status="na" data-method="script" id="check-85">
+            <span class="pill s-na"><svg class="ico" aria-hidden="true"><use href="#i-na"/></svg>N/A</span>
+            <div class="check-main">
+              <div class="check-head">
+                <span class="method script" title="How this check was scored">Script</span>
+                <span class="check-num">#85</span>
+                <h4>Audit runs on a schedule</h4>
+                
+              </div>
+              <p class="why">Marked agent commits arriving through normal pull requests show the repo is being worked by agents, not just ready for them.</p>
+              <p class="evidence">N/A: shallow clone, history unavailable.</p>
+              <details class="how-scored">
+                <summary>Show what we checked</summary>
+                <dl class="facets">
+                  <div class="facet"><dt>Checked</dt><dd>Facts: momentum.agent_commits, momentum.ci_agents[].agent, momentum.ci_agents[].path, git_history.shallow</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>N/A: shallow clone, history unavailable.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>N/A based on: N/A: shallow clone, history unavailable.</dd></div>
+                </dl>
+              </details>
+              
+            </div>
+          </li>
+          </ol>
+        </details>
+      </article>
+    </section>
+
+    <section class="phase full-only" id="phase-unmapped">
+      
+      <header class="phase-head">
+        <span class="phase-num">?</span>
+        <div class="phase-title">
+          <h2>Unmapped</h2>
+          <p>Checks with no ARM criterion assigned yet</p>
+        </div>
+        <div class="phase-score">
+          <span class="phase-pct">50%</span>
+          <span class="phase-sub">1 check</span>
+        </div>
+      </header>
+      
+      <article class="criterion">
+        <header class="crit-head">
+          <h3>Unmapped checks</h3>
+          <span class="crit-counts"><span class="mini s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>1<span class="sr"> Partial</span></span></span>
+        </header>
+        <ol class="checks">
+          <li class="check s-partial" data-check="999" data-check-id="unmapped-check" data-status="partial" data-method="ai" id="check-999">
+            <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span>
+            <div class="check-main">
+              <div class="check-head">
+                <span class="method ai" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>AI</span>
+                <span class="check-num">#999</span>
+                <h4>A check with no ARM criterion</h4>
+                <button type="button" class="skip-action skip-mark" data-skip-mark="unmapped-check" aria-label="Mark #999 as does not apply">Doesn't apply</button>
+              </div>
+              
+              <p class="evidence">Unmapped on purpose.</p>
+              <details class="how-scored">
+                <summary>Show what we checked</summary>
+                <dl class="facets">
+                  <div class="facet"><dt>Checked</dt><dd>Rubric for “A check with no ARM criterion” in references/checks.md</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>Unmapped on purpose.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: Unmapped on purpose.</dd></div>
+                </dl>
+              </details>
+              <div class="fix"><span class="fix-label">Remediation</span><p>Map it.</p><button type="button" class="fix-copy" data-copy="Map it." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+            </div>
+          </li>
+        </ol>
+      </article>
+    </section>
+  <footer class="footer">
+    Grouped by ARM (Agent-Ready Mapping). Phase scores count Pass as 1 and Partial as ½, with N/A left out. Criteria without a matching audit check are not shown.
+  </footer>
+</main>
+<dialog class="skip-dialog" id="skip-dialog" aria-labelledby="skip-dialog-title">
+  <form class="skip-dialog-panel" id="skip-dialog-form" method="dialog">
+    <h2 id="skip-dialog-title">Doesn't apply?</h2>
+    <p id="skip-dialog-lead">Why doesn't this check apply to this repo?</p>
+    <label for="skip-dialog-reason">Reason <span aria-hidden="true">(required)</span></label>
+    <textarea id="skip-dialog-reason" name="reason" maxlength="200" required rows="4" placeholder="e.g. Docs-only repo: no running service to observe."></textarea>
+    <p class="skip-dialog-error" id="skip-dialog-error" role="alert"></p>
+    <div class="skip-dialog-actions">
+      <button type="button" id="skip-dialog-cancel">Cancel</button>
+      <button type="submit" class="skip-dialog-confirm" id="skip-dialog-confirm">Save skip</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(function () {
+  const body = document.body;
+  const modeFix = document.getElementById("mode-fix-next");
+  const modeFull = document.getElementById("mode-full");
+  const clearBtn = document.getElementById("filter-clear");
+  let filters = new Set();
+
+  function statusOf(el) {
+    return el.getAttribute("data-status") || null;
+  }
+
+  function syncFilterUi() {
+    document.querySelectorAll("[data-filter]").forEach((el) => {
+      if (el.closest(".journey")) return;
+      const on = filters.has(el.dataset.filter);
+      el.classList.toggle("is-filter-on", on);
+      if (el.hasAttribute("aria-pressed")) el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (clearBtn) clearBtn.hidden = filters.size === 0;
+  }
+
+  function applyFilters() {
+    document.querySelectorAll(".check").forEach((check) => {
+      const st = statusOf(check);
+      const show = filters.size === 0 || (st && filters.has(st));
+      check.classList.toggle("is-filtered-out", !show);
+    });
+    document.querySelectorAll(".collapsed-bucket").forEach((bucket) => {
+      const any = [...bucket.querySelectorAll(".check")].some((c) => !c.classList.contains("is-filtered-out"));
+      bucket.hidden = filters.size > 0 && !any;
+      if (filters.size > 0 && any) bucket.open = true;
+      else if (filters.size === 0) bucket.open = false;
+    });
+    document.querySelectorAll(".criterion").forEach((crit) => {
+      const anyCheck = [...crit.querySelectorAll(".check")].some((c) => !c.classList.contains("is-filtered-out"));
+      crit.classList.toggle("is-filtered-out", !anyCheck);
+    });
+    document.querySelectorAll(".phase").forEach((phase) => {
+      const any = [...phase.querySelectorAll(".criterion")].some((c) => !c.classList.contains("is-filtered-out"));
+      phase.classList.toggle("is-filtered-out", !any);
+      document.querySelector('.phase-nav a[href="#' + phase.id + '"]')?.classList.toggle("is-filtered-out", !any);
+    });
+  }
+
+  function toggleFilter(key) {
+    if (filters.has(key)) filters.delete(key);
+    else filters.add(key);
+    syncFilterUi();
+    applyFilters();
+  }
+
+  function clearFilters() {
+    filters = new Set();
+    syncFilterUi();
+    applyFilters();
+  }
+
+  function setMode(next, opts) {
+    const defaultFilters = opts && opts.defaultFilters;
+    body.classList.toggle("mode-fix-next", next === "fix-next");
+    body.classList.toggle("mode-full", next === "full");
+    modeFix?.setAttribute("aria-pressed", next === "fix-next" ? "true" : "false");
+    modeFull?.setAttribute("aria-pressed", next === "full" ? "true" : "false");
+    if (next === "full" && defaultFilters && filters.size === 0) {
+      filters = new Set(["fail", "partial"]);
+    }
+    syncFilterUi();
+    applyFilters();
+  }
+
+  function revealCheck(check) {
+    const bucket = check?.closest(".collapsed-bucket");
+    if (bucket) bucket.open = true;
+    check?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function jumpToCheck(num) {
+    const check = document.getElementById("check-" + num);
+    const st = check ? statusOf(check) : null;
+    if (st === "fail" || st === "partial" || st === "pass" || st === "na") filters = new Set([st]);
+    else filters = new Set();
+    setMode("full");
+    location.hash = "check-" + num;
+    revealCheck(check);
+  }
+
+  function showFullTarget(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (id.startsWith("check-")) {
+      jumpToCheck(id.slice("check-".length));
+      return;
+    }
+    const fromFix = body.classList.contains("mode-fix-next");
+    setMode("full", { defaultFilters: fromFix });
+    if (el.classList.contains("phase") && el.classList.contains("is-filtered-out")) clearFilters();
+    location.hash = id;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  document.querySelectorAll("[data-filter]").forEach((el) => {
+    if (el.closest(".journey")) return;
+    const activate = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const fromFix = body.classList.contains("mode-fix-next");
+      toggleFilter(el.dataset.filter);
+      if (fromFix) setMode("full");
+    };
+    el.addEventListener("click", activate);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") activate(e);
+    });
+  });
+  clearBtn?.addEventListener("click", clearFilters);
+  const themeBtn = document.getElementById("theme-toggle");
+  const themeRoot = document.documentElement;
+  function systemTheme() {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  function currentTheme() {
+    const set = themeRoot.getAttribute("data-theme");
+    return set === "light" || set === "dark" ? set : systemTheme();
+  }
+  function syncThemeButton() {
+    if (!themeBtn) return;
+    const dark = currentTheme() === "dark";
+    themeBtn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  }
+  themeBtn?.addEventListener("click", () => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    themeRoot.setAttribute("data-theme", next);
+    try { localStorage.setItem("ai-readiness-theme", next); } catch (e) {}
+    syncThemeButton();
+  });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (!themeRoot.getAttribute("data-theme")) syncThemeButton();
+  });
+  syncThemeButton();
+
+  // Copy a remediation's raw text. navigator.clipboard needs a secure context;
+  // a report opened from disk may not have one, so fall back to execCommand.
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      ok ? resolve() : reject(new Error("copy failed"));
+    });
+  }
+  document.querySelectorAll(".fix-copy").forEach((btn) => {
+    const label = btn.getAttribute("aria-label");
+    let timer;
+    btn.addEventListener("click", () => {
+      copyText(btn.getAttribute("data-copy") || "").then(() => {
+        btn.classList.add("is-copied");
+        btn.setAttribute("aria-label", "Copied");
+        btn.title = "Copied";
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          btn.classList.remove("is-copied");
+          btn.setAttribute("aria-label", label);
+          btn.title = label;
+        }, 1500);
+      }).catch(() => {});
+    });
+  });
+
+  modeFix?.addEventListener("click", () => setMode("fix-next"));
+  modeFull?.addEventListener("click", () => setMode("full", { defaultFilters: true }));
+  document.querySelectorAll("[data-jump-check]").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      jumpToCheck(a.getAttribute("data-jump-check"));
+    });
+  });
+  document.querySelectorAll('a[href="#config"], a.journey-row[href^="#phase-"], .phase-nav a[href^="#phase-"]').forEach((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      showFullTarget(a.getAttribute("href").slice(1));
+    });
+  });
+
+  // Show the phase menu once the ARM journey card has scrolled out of view, and
+  // highlight the entry for the phase being read.
+  const journey = document.getElementById("journey");
+  const navLinks = [...document.querySelectorAll(".phase-nav a")];
+  const navTargets = navLinks.map((a) => document.getElementById(a.getAttribute("href").slice(1)));
+  let spyQueued = false;
+  function syncNav() {
+    spyQueued = false;
+    const full = body.classList.contains("mode-full");
+    body.classList.toggle("phase-nav-on", full && navLinks.length > 0 && !!journey && journey.getBoundingClientRect().bottom < 0);
+    if (!full) return;
+    // The section whose top is closest above the fold, whatever the menu order.
+    let current = 0;
+    let best = -Infinity;
+    navTargets.forEach((el, i) => {
+      if (!el || el.offsetParent === null) return;
+      const top = el.getBoundingClientRect().top;
+      if (top <= 120 && top > best) { best = top; current = i; }
+    });
+    navLinks.forEach((a, i) => {
+      if (i === current) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
+    // As a chip bar, scroll the bar sideways (never the page) to keep the current entry in view.
+    const bar = navLinks[current]?.closest("ol");
+    const link = navLinks[current];
+    if (bar && link && bar.scrollWidth > bar.clientWidth) {
+      const left = link.offsetLeft;
+      const right = left + link.offsetWidth;
+      if (left < bar.scrollLeft || right > bar.scrollLeft + bar.clientWidth) {
+        bar.scrollTo({ left: Math.max(0, left - (bar.clientWidth - link.offsetWidth) / 2), behavior: "smooth" });
+      }
+    }
+  }
+  window.addEventListener("scroll", () => {
+    if (!spyQueued) { spyQueued = true; requestAnimationFrame(syncNav); }
+  }, { passive: true });
+  modeFull?.addEventListener("click", () => requestAnimationFrame(syncNav));
+  modeFix?.addEventListener("click", () => requestAnimationFrame(syncNav));
+  syncNav();
+
+  // After a skip save/clear, restore mode + filters + scroll without jumping.
+  const SKIP_VIEW_KEY = "ai-readiness-skip-view";
+  const FILTER_KEYS = new Set(["fail", "partial", "pass", "na"]);
+  let restoredSkipView = false;
+  try {
+    const raw = sessionStorage.getItem(SKIP_VIEW_KEY);
+    if (raw) {
+      sessionStorage.removeItem(SKIP_VIEW_KEY);
+      const saved = JSON.parse(raw);
+      if (saved && (saved.mode === "full" || saved.mode === "fix-next")) {
+        if (Array.isArray(saved.filters)) {
+          filters = new Set(saved.filters.filter((k) => FILTER_KEYS.has(k)));
+        }
+        setMode(saved.mode);
+        restoredSkipView = true;
+        const y = Number(saved.scrollY);
+        if (Number.isFinite(y)) {
+          requestAnimationFrame(() => window.scrollTo(0, y));
+        }
+      }
+    }
+  } catch (e) {}
+
+  const boot = location.hash.slice(1);
+  if (!restoredSkipView && (boot === "config" || boot.startsWith("phase-") || boot.startsWith("check-"))) showFullTarget(boot);
+
+  let printOpen = [];
+  window.addEventListener("beforeprint", () => {
+    printOpen = [...document.querySelectorAll(".collapsed-bucket")].map((d) => d.open);
+    document.querySelectorAll(".collapsed-bucket").forEach((d) => { d.open = true; });
+  });
+  window.addEventListener("afterprint", () => {
+    document.querySelectorAll(".collapsed-bucket").forEach((d, i) => { d.open = printOpen[i]; });
+  });
+
+  // Progressive enhancement: skip edit UI only when serve-report answers.
+  (function enableInteractiveSkips() {
+    const proto = location.protocol;
+    if (proto !== "http:" && proto !== "https:") return;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = setTimeout(() => { try { ctrl?.abort(); } catch (e) {} }, 800);
+    fetch("/api/capabilities", { signal: ctrl?.signal, headers: { Accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((cap) => {
+        clearTimeout(timer);
+        if (!cap || cap.skips !== true) return;
+        document.documentElement.classList.add("interactive-skips");
+        wireSkipUi();
+      })
+      .catch(() => { clearTimeout(timer); });
+  })();
+
+  function wireSkipUi() {
+    const dialog = document.getElementById("skip-dialog");
+    const form = document.getElementById("skip-dialog-form");
+    const reasonEl = document.getElementById("skip-dialog-reason");
+    const errEl = document.getElementById("skip-dialog-error");
+    const cancelBtn = document.getElementById("skip-dialog-cancel");
+    const confirmBtn = document.getElementById("skip-dialog-confirm");
+    const leadEl = document.getElementById("skip-dialog-lead");
+    if (!dialog || !form || !reasonEl) return;
+    let pendingId = null;
+    let busy = false;
+    let returnFocus = null;
+
+    function openDialog(id, title) {
+      pendingId = id;
+      errEl.textContent = "";
+      reasonEl.value = "";
+      leadEl.textContent = title
+        ? `Why doesn't “${title}” apply to this repo?`
+        : "Why doesn't this check apply to this repo?";
+      returnFocus = document.activeElement;
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+      reasonEl.focus();
+    }
+    function closeDialog() {
+      pendingId = null;
+      errEl.textContent = "";
+      if (typeof dialog.close === "function" && dialog.open) dialog.close();
+      else dialog.removeAttribute("open");
+      const focusBack = returnFocus;
+      returnFocus = null;
+      if (focusBack && typeof focusBack.focus === "function") {
+        try { focusBack.focus(); } catch (e) {}
+      }
+    }
+    cancelBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      closeDialog();
+    });
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) closeDialog();
+    });
+    dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      closeDialog();
+    });
+
+    async function postSkip(id, reason) {
+      const res = await fetch("/api/skips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ id, reason }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not save skip");
+      return body;
+    }
+    async function deleteSkip(id) {
+      const res = await fetch("/api/skips/" + encodeURIComponent(id), {
+        method: "DELETE",
+        headers: { Accept: "application/json" },
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not clear skip");
+      return body;
+    }
+
+    function reloadInPlace() {
+      try {
+        sessionStorage.setItem(SKIP_VIEW_KEY, JSON.stringify({
+          mode: body.classList.contains("mode-full") ? "full" : "fix-next",
+          filters: [...filters],
+          scrollY: window.scrollY || window.pageYOffset || 0,
+        }));
+      } catch (e) {}
+      if (location.hash) {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+      location.reload();
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy || !pendingId) return;
+      const reason = reasonEl.value.trim();
+      if (!reason) {
+        errEl.textContent = "A reason is required.";
+        reasonEl.focus();
+        return;
+      }
+      busy = true;
+      confirmBtn.disabled = true;
+      errEl.textContent = "";
+      try {
+        await postSkip(pendingId, reason);
+        reloadInPlace();
+      } catch (err) {
+        errEl.textContent = err.message || "Could not save skip";
+        busy = false;
+        confirmBtn.disabled = false;
+      }
+    });
+
+    document.querySelectorAll("[data-skip-mark]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const row = btn.closest(".check");
+        const title = row?.querySelector("h4")?.textContent?.trim() || "";
+        openDialog(btn.getAttribute("data-skip-mark"), title);
+      });
+    });
+    document.querySelectorAll("[data-skip-clear]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (busy) return;
+        busy = true;
+        btn.disabled = true;
+        try {
+          await deleteSkip(btn.getAttribute("data-skip-clear"));
+          reloadInPlace();
+        } catch (err) {
+          busy = false;
+          btn.disabled = false;
+          alert(err.message || "Could not clear skip");
+        }
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>

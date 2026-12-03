@@ -1,0 +1,27 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Dynamic imports knip cannot resolve:
+  // - tests load lib via helpers.lib(...)
+  // - loadChecks() import()s every lib/checks/<id>.mjs
+  // Entry those trees; still report unused files/deps (unused_code +
+  // unused_deps for code-health-watched). Exclude export-style issues.
+  "entry": [
+    "ai-repo-readiness-audit/scripts/*.mjs",
+    "ai-repo-readiness-audit/scripts/lib/checks/*.mjs",
+    "tests/scripts/**/*.test.mjs",
+    ".github/scripts/*.mjs",
+  ],
+  "project": [
+    "ai-repo-readiness-audit/scripts/**/*.mjs",
+    "tests/scripts/**/*.mjs",
+    ".github/scripts/**/*.mjs",
+  ],
+  "exclude": [
+    "exports",
+    "types",
+    "nsExports",
+    "nsTypes",
+    "enumMembers",
+    "duplicates",
+  ],
+}

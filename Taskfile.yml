@@ -1,0 +1,181 @@
+version: "3"
+
+vars:
+  LIZARD_VERSION: "1.26.1"
+  JSCPD_VERSION: "5.4.3"
+  REPORT_DIR: reports/complexity
+  DUPLICATION_REPORT_DIR: reports/duplication
+  LINT_REPORT_DIR: reports/lint
+  COVERAGE_DIR: reports/coverage
+  # Version in the path so bumping LIZARD_VERSION / JSCPD_VERSION installs fresh.
+  LIZARD_VENV: .tools/lizard-{{.LIZARD_VERSION}}
+  JSCPD_DIR: .tools/jscpd-{{.JSCPD_VERSION}}
+  SCAN_PATH: ai-repo-readiness-audit
+  LIZARD_BIN: "{{.LIZARD_VENV}}/bin/lizard"
+  JSCPD_BIN: "{{.JSCPD_DIR}}/node_modules/.bin/jscpd"
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list-all
+
+  format:
+    desc: Format JS/JSON with Prettier
+    cmds:
+      - npm run format
+
+  format:check:
+    desc: Check JS/JSON formatting with Prettier
+    cmds:
+      - npm run format:check
+
+  lint:md:
+    desc: Lint markdown with markdownlint-cli2
+    cmds:
+      - npm run lint:md
+
+  lint:
+    desc: Run ESLint and knip (writes reports/lint/)
+    aliases: [eslint, knip]
+    cmds:
+      - |
+        if ! command -v npm >/dev/null 2>&1; then
+          echo "task lint: needs npm (see docs/DEVELOPMENT.md)." >&2
+          exit 1
+        fi
+      - |
+        if [ ! -x node_modules/.bin/eslint ] || [ ! -x node_modules/.bin/knip ]; then
+          echo "task lint: run npm ci first (see docs/DEVELOPMENT.md)." >&2
+          exit 1
+        fi
+      - mkdir -p "{{.LINT_REPORT_DIR}}"
+      - |
+        set +e
+        npm run lint:js > "{{.LINT_REPORT_DIR}}/eslint.txt" 2>&1
+        status=$?
+        set -e
+        cat "{{.LINT_REPORT_DIR}}/eslint.txt"
+        if [ "$status" -ne 0 ]; then
+          echo "task lint: eslint failed (exit $status). See {{.LINT_REPORT_DIR}}/eslint.txt." >&2
+          exit "$status"
+        fi
+      - |
+        set +e
+        npm run lint:knip > "{{.LINT_REPORT_DIR}}/knip.txt" 2>&1
+        status=$?
+        set -e
+        cat "{{.LINT_REPORT_DIR}}/knip.txt"
+        if [ "$status" -ne 0 ]; then
+          echo "task lint: knip failed (exit $status). See {{.LINT_REPORT_DIR}}/knip.txt." >&2
+          exit "$status"
+        fi
+      - |
+        echo "Wrote {{.LINT_REPORT_DIR}}/eslint.txt"
+        echo "Wrote {{.LINT_REPORT_DIR}}/knip.txt"
+
+  test:
+    desc: Run node:test suites
+    cmds:
+      - npm test
+
+  complexity:
+    desc: Run lizard cyclomatic complexity on ai-repo-readiness-audit/ (writes reports/complexity/)
+    aliases: [lizard]
+    cmds:
+      - |
+        if ! command -v python3 >/dev/null 2>&1; then
+          echo "task complexity: needs python3 (see docs/DEVELOPMENT.md)." >&2
+          exit 1
+        fi
+      - |
+        if [ ! -x "{{.LIZARD_BIN}}" ]; then
+          if ! python3 -m venv "{{.LIZARD_VENV}}"; then
+            echo "task complexity: python3 -m venv failed (on Debian/Ubuntu: apt install python3-venv)." >&2
+            rm -rf "{{.LIZARD_VENV}}"
+            exit 1
+          fi
+          "{{.LIZARD_VENV}}/bin/python" -m pip install -q --upgrade pip
+          "{{.LIZARD_VENV}}/bin/python" -m pip install -q "lizard=={{.LIZARD_VERSION}}"
+        fi
+      - mkdir -p "{{.REPORT_DIR}}"
+      - |
+        # lizard exits 1 when CCN/length warnings are present; that is the
+        # report, not a tool failure. Only treat exit > 1 as an error.
+        set +e
+        "{{.LIZARD_BIN}}" "{{.SCAN_PATH}}" --languages js -C 10 -L 300 -a 5 \
+          > "{{.REPORT_DIR}}/lizard.txt"
+        status=$?
+        set -e
+        if [ "$status" -gt 1 ]; then
+          echo "task complexity: lizard failed (exit $status)." >&2
+          exit "$status"
+        fi
+      - |
+        set +e
+        "{{.LIZARD_BIN}}" "{{.SCAN_PATH}}" --languages js -C 10 -L 300 -a 5 --csv \
+          > "{{.REPORT_DIR}}/lizard.csv"
+        status=$?
+        set -e
+        if [ "$status" -gt 1 ]; then
+          echo "task complexity: lizard --csv failed (exit $status)." >&2
+          exit "$status"
+        fi
+      - |
+        echo "Wrote {{.REPORT_DIR}}/lizard.txt"
+        echo "Wrote {{.REPORT_DIR}}/lizard.csv"
+
+  duplication:
+    desc: Run jscpd on ai-repo-readiness-audit/ (writes reports/duplication/)
+    aliases: [jscpd]
+    cmds:
+      - |
+        if ! command -v npm >/dev/null 2>&1; then
+          echo "task duplication: needs npm (see docs/DEVELOPMENT.md)." >&2
+          exit 1
+        fi
+      - |
+        if [ ! -x "{{.JSCPD_BIN}}" ]; then
+          mkdir -p "{{.JSCPD_DIR}}"
+          if ! npm install --prefix "{{.JSCPD_DIR}}" --no-save --no-package-lock "jscpd@{{.JSCPD_VERSION}}"; then
+            echo "task duplication: npm install jscpd@{{.JSCPD_VERSION}} failed." >&2
+            rm -rf "{{.JSCPD_DIR}}"
+            exit 1
+          fi
+        fi
+      - mkdir -p "{{.DUPLICATION_REPORT_DIR}}"
+      - |
+        # jscpd exits 0 when it finds clones (no --threshold or --exit-code
+        # here), so any nonzero exit is a real failure: bad path, unwritable
+        # report, and so on.
+        set +e
+        "{{.JSCPD_BIN}}" "{{.SCAN_PATH}}" --min-lines 5 --min-tokens 50 \
+          --reporters console,html --output "{{.DUPLICATION_REPORT_DIR}}" \
+          > "{{.DUPLICATION_REPORT_DIR}}/jscpd.txt" 2>&1
+        status=$?
+        set -e
+        cat "{{.DUPLICATION_REPORT_DIR}}/jscpd.txt"
+        if [ "$status" -ne 0 ]; then
+          echo "task duplication: jscpd failed (exit $status). See {{.DUPLICATION_REPORT_DIR}}/jscpd.txt." >&2
+          exit "$status"
+        fi
+      - |
+        echo "Wrote {{.DUPLICATION_REPORT_DIR}}/jscpd.txt"
+        echo "Wrote {{.DUPLICATION_REPORT_DIR}}/jscpd-report.html"
+
+  coverage:
+    desc: Run node:test with coverage (writes reports/coverage/)
+    cmds:
+      - mkdir -p "{{.COVERAGE_DIR}}"
+      - |
+        set -o pipefail
+        node --test --experimental-test-coverage \
+          --test-coverage-exclude='node_modules/**' \
+          --test-coverage-exclude='tests/**' \
+          --test-reporter=spec --test-reporter-destination=stdout \
+          --test-reporter=lcov --test-reporter-destination="{{.COVERAGE_DIR}}/lcov.info" \
+          "tests/scripts/**/*.test.mjs" \
+          | tee "{{.COVERAGE_DIR}}/coverage.txt"
+      - |
+        echo "Wrote {{.COVERAGE_DIR}}/coverage.txt"
+        echo "Wrote {{.COVERAGE_DIR}}/lcov.info"

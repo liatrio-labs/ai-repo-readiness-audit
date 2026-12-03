@@ -1,0 +1,721 @@
+import { execFileSync } from "node:child_process";
+import { lstatSync, readlinkSync, realpathSync } from "node:fs";
+import { dirname, posix, relative, resolve } from "node:path";
+import {
+  insideRepo,
+  isDir,
+  isFile,
+  lineCount,
+  listDir,
+  literal,
+  readSafe,
+  toPosix,
+  trackedFiles,
+} from "./utils.mjs";
+import { parseJsonc } from "./jsonc.mjs";
+import { tomlEntries } from "./inventory.mjs";
+import { mergePaths } from "../config.mjs";
+
+// The dot folders whose skills/ some harness reads, per its docs (checked
+// 2026-11): .agents (the shared folder most harnesses read), plus each
+// harness's own (.agent is Factory Droid's alias, .clinerules Cline's).
+const HARNESS_FOLDERS = [
+  "agents",
+  "claude",
+  "github",
+  "cursor",
+  "gemini",
+  "devin",
+  "windsurf",
+  "codex",
+  "opencode",
+  "kiro",
+  "roo",
+  "factory",
+  "junie",
+  "goose",
+  "augment",
+  "qwen",
+  "cline",
+  "clinerules",
+  "warp",
+  "copilot",
+  "cognition",
+  "codeium",
+  "agent",
+];
+export const SKILL_SEARCH_ROOTS = [
+  ".github/skills",
+  ".claude/skills",
+  "skills",
+  ".agents/skills",
+  ...HARNESS_FOLDERS.map((h) => `.${h}/skills`).filter(
+    (d) => ![".github/skills", ".claude/skills", ".agents/skills"].includes(d),
+  ),
+];
+
+// Skills checks: is organizational knowledge packaged as installable skills?
+// Convention: skill packages live under `.agents/skills/<name>/SKILL.md` and
+// Claude Code resolves them via `.claude/skills/` → `.agents/skills/` symlink
+// (workaround for anthropics/claude-code#31005).
+
+// A SKILL.md's YAML frontmatter and the body after it. Line endings are
+// normalized first: a file saved on Windows has CRLF endings (or bare CR),
+// and `.` won't match the `\r`.
+function splitFrontmatter(content) {
+  const text = content.replace(/\r\n?/g, "\n");
+  const m = text.match(/^---\s*\n([\s\S]*?)\n---[^\n]*(?:\n|$)/);
+  return m
+    ? { yaml: m[1], body: text.slice(m[0].length) }
+    : { yaml: null, body: text };
+}
+
+export function extractFrontmatterField(content, field) {
+  const { yaml } = splitFrontmatter(content);
+  if (yaml === null) return null;
+  const lines = yaml.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const keyMatch = lines[i].match(new RegExp(`^${field}:\\s*(.*)$`));
+    if (!keyMatch) continue;
+    const raw = keyMatch[1].trim();
+    if (/^[>|][+-]?$/.test(raw)) {
+      const folded = raw.startsWith(">");
+      const continuation = [];
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^\s/.test(lines[j])) continuation.push(lines[j].trim());
+        else break;
+      }
+      return folded ? continuation.join(" ") : continuation.join("\n");
+    }
+    return raw.replace(/^['"]|['"]$/g, "");
+  }
+  return null;
+}
+
+const FILLER_WORD_RE =
+  /best practices|\bTODO\b|\bTBD\b|placeholder|coming soon/i;
+const FILLER_LINE_RE =
+  /^(?:(?:follow|use|apply)\s+)?(?:(?:the|our)\s+)?(?:\w+\s+)?(?:best practices|todo|tbd|placeholder|coming soon)$/i;
+const NAMES_PATH_RE =
+  /[\w-]+\/[\w./-]+|\w\.(?:md|mdx|json|ya?ml|toml|txt)\b|\]\(|https?:\/\//i;
+const MAX_FILLER_CHARS = 60;
+const isFiller = (line) => {
+  const bare = line
+    .replace(/^[-*>\s]+/, "")
+    .replace(/[.:;!,\s]+$/, "")
+    .trim();
+  if (FILLER_LINE_RE.test(bare)) return true;
+  return (
+    FILLER_WORD_RE.test(line) &&
+    line.length <= MAX_FILLER_CHARS &&
+    !NAMES_PATH_RE.test(line)
+  );
+};
+function skillBody(content) {
+  const lines = splitFrontmatter(content)
+    .body.split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !/^#{1,6}\s/.test(l));
+  return {
+    body_lines: lines.length,
+    stub: lines.length === 0 || (lines.length <= 2 && lines.every(isFiller)),
+  };
+}
+
+export function detectSkillPackages({ skills } = {}) {
+  const configured = new Set(skills?.paths ?? []);
+  const found = new Map();
+  const seenReal = new Set();
+  const note = (skillMdPath, fromConfig = false) => {
+    const dir = toPosix(dirname(skillMdPath));
+    if (found.has(dir)) return;
+    let real = dir;
+    try {
+      real = realpathSync(dir);
+    } catch {
+      /* keep the lexical path */
+    }
+    if (seenReal.has(real)) return;
+    seenReal.add(real);
+    const content = readSafe(skillMdPath) ?? "";
+    const name = extractFrontmatterField(content, "name");
+    const description = extractFrontmatterField(content, "description");
+    found.set(dir, {
+      path: dir,
+      skill_md_path: toPosix(skillMdPath),
+      skill_md_line_count: lineCount(skillMdPath),
+      name,
+      description,
+      has_description:
+        typeof description === "string" && description.length > 0,
+      ...skillBody(content),
+      ...(fromConfig ? { source: "config" } : {}),
+    });
+  };
+
+  const isLink = (p) => {
+    try {
+      return lstatSync(p).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  };
+  const searchRoots = mergePaths(SKILL_SEARCH_ROOTS, skills);
+  const roots = [
+    ...searchRoots.filter((b) => !isLink(b)),
+    ...searchRoots.filter(isLink),
+  ];
+  for (const p of configured)
+    if (/(^|\/)SKILL\.md$/.test(p) && isFile(p)) note(p, true);
+  for (const base of roots) {
+    if (!isDir(base)) continue;
+    const fromConfig = configured.has(base);
+    const at = base === "." ? "" : `${base}/`;
+    if (fromConfig && isFile(`${at}SKILL.md`)) note(`${at}SKILL.md`, true);
+    try {
+      const subs = listDir(base, { withFileTypes: true }).filter((e) =>
+        e.isDirectory(),
+      );
+      for (const s of subs) {
+        const skillMd = `${at}${s.name}/SKILL.md`;
+        if (isFile(skillMd)) note(skillMd, fromConfig);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (skills?.replace) return [...found.values()];
+
+  try {
+    const entries = listDir(".", { withFileTypes: true });
+    for (const e of entries) {
+      if (!e.isDirectory()) continue;
+      if (e.name.startsWith(".") && e.name !== ".github") continue;
+      if (e.name === "node_modules" || e.name === "vendor") continue;
+      const skillMd = `${e.name}/SKILL.md`;
+      if (isFile(skillMd)) note(skillMd);
+    }
+  } catch {
+    /* ignore */
+  }
+
+  for (const pkg of shippedPackagePaths({ skills })) {
+    const skillMd = pkg === "." ? "SKILL.md" : `${pkg}/SKILL.md`;
+    if (isFile(skillMd)) note(skillMd);
+  }
+
+  return [...found.values()];
+}
+
+export function checkSkillsDir({ skills: entry } = {}) {
+  const AGENTS_SKILLS = ".agents/skills";
+  const CLAUDE_SKILLS = ".claude/skills";
+  const configured = (entry?.paths ?? []).filter(isDir);
+  const dirs = mergePaths(
+    [AGENTS_SKILLS],
+    entry && { ...entry, paths: configured },
+  ).filter(isDir);
+
+  const agentsExists = dirs.length > 0;
+  const skills = [];
+  const seenReal = new Set();
+  const add = (dir, skillMdPath) => {
+    if (!isFile(skillMdPath)) return;
+    let real = dir;
+    try {
+      real = realpathSync(dir);
+    } catch {
+      /* keep the lexical path */
+    }
+    if (seenReal.has(real)) return;
+    seenReal.add(real);
+    const content = readSafe(skillMdPath) ?? "";
+    const name = extractFrontmatterField(content, "name");
+    const description = extractFrontmatterField(content, "description");
+    skills.push({
+      path: toPosix(dir),
+      name,
+      description,
+      has_description:
+        typeof description === "string" && description.length > 0,
+    });
+  };
+  for (const base of dirs) {
+    if (configured.includes(base)) add(base, `${base}/SKILL.md`);
+    try {
+      for (const e of listDir(base, { withFileTypes: true })) {
+        if (e.isDirectory())
+          add(`${base}/${e.name}`, `${base}/${e.name}/SKILL.md`);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  let claudeExists = false;
+  let claudeIsSymlink = false;
+  let claudeTarget = null;
+  let claudePointsToAgentsSkills = false;
+  try {
+    const lst = lstatSync(CLAUDE_SKILLS);
+    claudeExists = true;
+    claudeIsSymlink = lst.isSymbolicLink();
+    if (claudeIsSymlink) {
+      const raw = readlinkSync(CLAUDE_SKILLS);
+      claudeTarget = toPosix(raw);
+      const resolved = toPosix(relative(".", resolve(".claude", raw)));
+      claudePointsToAgentsSkills = mergePaths([AGENTS_SKILLS], entry).includes(
+        resolved,
+      );
+    }
+  } catch {
+    /* doesn't exist */
+  }
+
+  const allHaveDescriptions =
+    skills.length > 0 && skills.every((s) => s.has_description);
+
+  return {
+    shipped: shippedSkills({ skills: entry }),
+    agents_skills_dir: {
+      exists: agentsExists,
+      path: dirs[0] ?? AGENTS_SKILLS,
+      configured_paths: configured.filter((p) => dirs.includes(p)),
+      skill_count: skills.length,
+      all_have_descriptions: allHaveDescriptions,
+      skills,
+    },
+    claude_skills_symlink: {
+      exists: claudeExists,
+      is_symlink: claudeIsSymlink,
+      symlink_target: claudeTarget,
+      points_to_agents_skills: claudePointsToAgentsSkills,
+    },
+  };
+}
+
+export const HARNESS_SKILL_DIRS = [
+  ".agents/skills",
+  ".claude/skills",
+  ".github/skills",
+  ".cursor/skills",
+  ".gemini/skills",
+  ".devin/skills",
+  ".windsurf/skills",
+];
+const SKILL_FOLDER_RE = new RegExp(
+  `(?:^|/)\\.(?:${HARNESS_FOLDERS.join("|")})/skills$|^skills$`,
+);
+const NOT_SKILL_DIR_RE =
+  /(?:^|\/)(?:node_modules|vendor|third_party|tests?|__tests__|spec|fixtures?|testdata|examples?|samples?)\//;
+// A local plugin: one harness's manifest, with skills under the plugin's skills/.
+// .plugin is Copilot's legacy (OpenPlugin) location; .github/plugin holds its
+// marketplace.json, not a manifest.
+const PLUGIN_MANIFEST_RE =
+  /(^|\/)(?:\.claude-plugin|\.codex-plugin|\.cursor-plugin|\.devin-plugin|\.factory-plugin|\.plugin)\/plugin\.json$/;
+const AGENT_PLUGIN_RE = /(^|\/)plugin\.json$/;
+
+function scanTracked(entry) {
+  const tracked = trackedFiles();
+  const roots = mergePaths(HARNESS_SKILL_DIRS, entry);
+  const configuredPkgs = new Set(
+    (entry?.paths ?? []).map((p) => p.replace(/\/?SKILL\.md$/, "") || "."),
+  );
+  const folders = new Map();
+  const seen = new Set();
+  const add = (map, key, pkg) => {
+    if (seen.has(pkg)) return;
+    seen.add(pkg);
+    map.set(key, [...(map.get(key) ?? []), pkg]);
+  };
+  const skillMds = tracked
+    .filter((p) => /(^|\/)SKILL\.md$/.test(p))
+    .map((p) => {
+      const pkg = p.replace(/\/?SKILL\.md$/, "") || ".";
+      return {
+        pkg,
+        parent: pkg.includes("/") ? pkg.slice(0, pkg.lastIndexOf("/")) : ".",
+      };
+    });
+  const parents = new Set(skillMds.map((s) => s.parent));
+  const manifests = new Map();
+  for (const p of tracked) {
+    const vendor = PLUGIN_MANIFEST_RE.test(p);
+    if (!vendor && !AGENT_PLUGIN_RE.test(p)) continue;
+    const root =
+      p.replace(vendor ? PLUGIN_MANIFEST_RE : AGENT_PLUGIN_RE, "") || ".";
+    if (!vendor && !parents.has(root === "." ? "skills" : `${root}/skills`))
+      continue;
+    manifests.set(root, [...(manifests.get(root) ?? []), p]);
+  }
+  const pluginRoots = [...manifests.keys()];
+  const plugins = new Map();
+  const other = new Map();
+  for (const { pkg, parent } of skillMds) {
+    if (NOT_SKILL_DIR_RE.test(`${parent}/`)) continue;
+    const plugin = pluginRoots.find(
+      (r) => parent === (r === "." ? "skills" : `${r}/skills`),
+    );
+    if (plugin) {
+      add(plugins, plugin, pkg);
+      continue;
+    }
+    if (configuredPkgs.has(pkg)) {
+      add(folders, pkg, pkg);
+      continue;
+    }
+    const root =
+      roots.find((r) => parent === r) ??
+      (SKILL_FOLDER_RE.test(parent) ? parent : null);
+    if (root) {
+      add(folders, root, pkg);
+      continue;
+    }
+    if (!pkg.includes("/") && pkg !== ".") {
+      add(folders, ".", pkg);
+      continue;
+    }
+    if (!seen.has(pkg)) other.set(parent, [...(other.get(parent) ?? []), pkg]);
+  }
+  return {
+    tracked,
+    roots,
+    folders,
+    plugins,
+    other,
+    seen,
+    pluginRoots,
+    manifests,
+  };
+}
+
+export function shippedPackagePaths({ skills: entry } = {}) {
+  return [...scanTracked(entry).seen];
+}
+
+export function shippedSkills({ skills: entry } = {}) {
+  const {
+    tracked,
+    roots,
+    folders,
+    plugins,
+    other,
+    seen,
+    pluginRoots,
+    manifests,
+  } = scanTracked(entry);
+  const localNames = new Set(
+    [...manifests.values()]
+      .flat()
+      .map((m) => {
+        try {
+          return parseJsonc(readSafe(m) ?? "")?.name;
+        } catch {
+          return null;
+        }
+      })
+      .filter((n) => typeof n === "string" && n),
+  );
+  const remote = [];
+  const enable = (id, source) => {
+    if (typeof id === "string" && id && !localNames.has(id.split("@")[0]))
+      remote.push({ plugin: id, source });
+  };
+  for (const file of [".claude/settings.json"]) {
+    if (!tracked.includes(file)) continue;
+    let cfg = null;
+    try {
+      cfg = parseJsonc(readSafe(file) ?? "");
+    } catch {
+      /* unreadable */
+    }
+    const on = cfg?.enabledPlugins;
+    if (Array.isArray(on)) on.forEach((id) => enable(id, file));
+    else
+      for (const [id, v] of Object.entries(
+        on && typeof on === "object" ? on : {},
+      ))
+        if (v) enable(id, file);
+  }
+  if (tracked.includes(".codex/config.toml")) {
+    for (const e of tomlEntries(readSafe(".codex/config.toml") ?? "")) {
+      if (e.path[0] !== "plugins" || !e.path[1]) continue;
+      const on =
+        e.path.length === 3
+          ? e.path[2] === "enabled" && e.value === "true"
+          : e.path.length === 2 && /\benabled\s*=\s*true\b/.test(e.value);
+      if (on) enable(e.path[1], ".codex/config.toml");
+    }
+  }
+  if (tracked.includes(".agents/plugins/marketplace.json")) {
+    let m = null;
+    try {
+      m = parseJsonc(readSafe(".agents/plugins/marketplace.json") ?? "");
+    } catch {
+      /* unreadable */
+    }
+    for (const p of Array.isArray(m?.plugins) ? m.plugins : []) {
+      if (!p || typeof p !== "object") continue;
+      const src =
+        typeof p.source === "string"
+          ? p.source
+          : (p.source?.url ?? p.source?.repo ?? null);
+      const inRepo = (q) => {
+        const n = posix.normalize(toPosix(q));
+        return !/^(?:\/|~|[A-Za-z]:|\.\.(?:\/|$))/.test(n);
+      };
+      const path =
+        typeof src === "string"
+          ? src.startsWith("./")
+            ? src
+            : null
+          : typeof p.source?.path === "string"
+            ? p.source.path
+            : null;
+      const local =
+        path != null
+          ? inRepo(path)
+          : typeof src !== "string" && p.source?.source === "local";
+      if (p.name && !localNames.has(p.name) && !local)
+        remote.push({
+          plugin: p.name,
+          source: ".agents/plugins/marketplace.json",
+        });
+    }
+  }
+  const list = (map) =>
+    [...map].map(([dir, pkgs]) => ({
+      dir,
+      count: pkgs.length,
+      packages: pkgs.slice(0, 10),
+    }));
+  return {
+    submodules: skillSubmodules(tracked, roots),
+    folders: list(folders),
+    plugins: list(plugins),
+    remote_plugins: remote.slice(0, 10),
+    count: seen.size,
+    other: list(other),
+    other_count: [...other.values()].reduce((n, v) => n + v.length, 0),
+    reach: skillReach(
+      new Set([...seen, ...[...other.values()].flat()]),
+      pluginRoots,
+      tracked,
+      folders,
+    ),
+  };
+}
+
+const REACH_DIRS = SKILL_SEARCH_ROOTS.filter((d) => d !== "skills");
+const PLUGIN_KINDS_FOUND = [
+  ".claude-plugin",
+  ".codex-plugin",
+  ".cursor-plugin",
+  ".devin-plugin",
+  ".factory-plugin",
+  ".plugin",
+];
+function skillReach(shipped, pluginRoots, tracked, shippedFolders = new Map()) {
+  const real = (p) =>
+    insideRepo(p)
+      ? toPosix(relative(realpathSync("."), realpathSync(p))) || "."
+      : null;
+  const trackedSet = new Set(tracked);
+  const committed = (dir, e) => {
+    if (trackedSet.has(`${dir}/${e}/SKILL.md`) || trackedSet.has(`${dir}/${e}`))
+      return true;
+    const parts = dir.split("/");
+    return parts.some((_, i) =>
+      trackedSet.has(parts.slice(0, i + 1).join("/")),
+    );
+  };
+  const folders = {};
+  const byName = new Map();
+  for (const dir of REACH_DIRS) {
+    if (!isDir(dir)) continue;
+    const pkgs = [];
+    try {
+      for (const e of listDir(dir)) {
+        const pkg =
+          isFile(`${dir}/${e}/SKILL.md`) &&
+          committed(dir, e) &&
+          real(`${dir}/${e}`);
+        if (!pkg) continue;
+        pkgs.push(pkg);
+        const name =
+          extractFrontmatterField(
+            readSafe(`${dir}/${e}/SKILL.md`) ?? "",
+            "name",
+          ) || e;
+        byName.set(name, new Set([...(byName.get(name) ?? []), pkg]));
+      }
+    } catch {
+      /* unreadable */
+    }
+    if (pkgs.length) folders[dir] = pkgs;
+  }
+  const copies = [...byName.values()]
+    .filter((set) => set.size > 1)
+    .map((set) => [...set].sort())
+    .slice(0, 10);
+  for (const [dir, pkgs] of shippedFolders) {
+    const suffix = dir.match(/\.[a-z]+\/skills$/)?.[0];
+    if (!suffix || suffix === dir || !REACH_DIRS.includes(suffix)) continue;
+    folders[suffix] = [
+      ...new Set([
+        ...(folders[suffix] ?? []),
+        ...pkgs.map(real).filter(Boolean),
+      ]),
+    ];
+  }
+  const plugins = pluginRoots.map((root) => {
+    const at = root === "." ? "" : `${root}/`;
+    return {
+      dir: root,
+      kinds: [
+        ...PLUGIN_KINDS_FOUND.filter((k) =>
+          tracked.includes(`${at}${k}/plugin.json`),
+        ),
+        ...(tracked.includes(`${at}plugin.json`) ? ["plugin.json"] : []),
+      ],
+      packages: [...shipped]
+        .filter((p) => p.startsWith(`${at}skills/`))
+        .map(real)
+        .filter(Boolean),
+    };
+  });
+  return {
+    packages: [...new Set([...shipped].map(real).filter(Boolean))],
+    folders,
+    plugins,
+    copies,
+  };
+}
+
+// A submodule shows in `git ls-files` as one path, so a skills folder (or a
+// skill in one) shared from another repo has no SKILL.md here to count.
+function skillSubmodules(tracked, roots) {
+  const isSkills = (d) => roots.includes(d) || SKILL_FOLDER_RE.test(d);
+  const specs = new Set();
+  for (const p of tracked) {
+    if (NOT_SKILL_DIR_RE.test(`${p}/`)) continue;
+    const parts = p.split("/");
+    for (let i = 1; i <= parts.length; i++) {
+      const d = parts.slice(0, i).join("/");
+      if (isSkills(d)) {
+        specs.add(d);
+        break;
+      }
+    }
+  }
+  if (!specs.size) return [];
+  try {
+    const out = execFileSync(
+      "git",
+      ["ls-files", "-s", "-z", "--", ...[...specs].map(literal)],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
+    return out
+      .split("\0")
+      .filter((l) => l.startsWith("160000 "))
+      .map((l) => toPosix(l.split("\t")[1]))
+      .slice(0, 10);
+  } catch {
+    return [];
+  }
+}
+
+export function enrichSkillsWithVcs(packages) {
+  if (packages.length === 0) return [];
+  const paths = packages.map((p) => p.skill_md_path);
+  const git = (args) =>
+    execFileSync("git", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+
+  const trackedSet = new Set();
+  try {
+    for (const p of git(["ls-files", "-z", "--", ...paths.map(literal)]).split(
+      "\0",
+    )) {
+      if (p) trackedSet.add(toPosix(p));
+    }
+  } catch {
+    /* ignore — graceful degradation if git unavailable */
+  }
+
+  const tracked = paths.filter((p) => trackedSet.has(p));
+  const inHead = new Set();
+  if (tracked.length > 0) {
+    try {
+      for (const p of git([
+        "ls-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        "HEAD",
+        "--",
+        ...tracked.map(literal),
+      ]).split("\0")) {
+        if (p) inHead.add(toPosix(p));
+      }
+    } catch {
+      /* no commits */
+    }
+  }
+
+  const lastCommit = new Map();
+  if (tracked.length > 0) {
+    try {
+      let date = null;
+      for (const line of git([
+        "log",
+        "--format=%x00%cI",
+        "--name-only",
+        "--",
+        ...tracked.map(literal),
+      ]).split("\n")) {
+        if (line.startsWith("\0")) date = line.slice(1).trim();
+        else if (line && date && !lastCommit.has(line))
+          lastCommit.set(toPosix(line), date);
+        if (lastCommit.size === tracked.length) break;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return packages.map((pkg) => ({
+    ...pkg,
+    git_tracked: trackedSet.has(pkg.skill_md_path),
+    committed: inHead.has(pkg.skill_md_path),
+    last_commit_iso: lastCommit.get(pkg.skill_md_path) ?? null,
+  }));
+}
+
+export function skillPackageFacts(
+  found,
+  { engineDirs = [], excludedFilesCount = null } = {},
+) {
+  const packages = found
+    .filter((p) => p.git_tracked)
+    .map((p) => ({ ...p, engine_copy: engineDirs.includes(`${p.path}/`) }));
+  const untracked = found
+    .filter((p) => !p.git_tracked)
+    .map((p) => ({ path: p.path, name: p.name }));
+  return {
+    detected: packages.length > 0,
+    packages,
+    untracked,
+    excluded_files_count: excludedFilesCount,
+    all_have_descriptions:
+      packages.length > 0 && packages.every((p) => p.has_description),
+    all_git_tracked: packages.length > 0 && untracked.length === 0,
+  };
+}

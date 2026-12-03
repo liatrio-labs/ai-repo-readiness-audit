@@ -1,0 +1,14 @@
+# Octo STS trust policy for .github/workflows/release.yml: lets that workflow,
+# running on main in this repo, mint a token that can push the version bump
+# commit and tag to main and publish the release. Octo STS is on the main
+# ruleset's bypass list.
+issuer: https://token.actions.githubusercontent.com
+
+# Optional (@[0-9]+)? groups accept GitHub's immutable-ID subject format too.
+subject_pattern: "repo:liatrio-labs(@[0-9]+)?/ai-repo-readiness-audit(@[0-9]+)?:ref:refs/heads/main"
+
+claim_pattern:
+  job_workflow_ref: "liatrio-labs/ai-repo-readiness-audit/\\.github/workflows/release\\.yml@refs/heads/main"
+
+permissions:
+  contents: write

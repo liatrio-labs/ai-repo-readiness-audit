@@ -1,0 +1,1929 @@
+{
+  "schema_version": 4,
+  "generated_at": "2026-12-03T20:54:00.430Z",
+  "target_commit": "b8b8917e3f4783045cb91c350a8ae4a61dd5a45f",
+  "engine_commit": "b8b8917e3f4783045cb91c350a8ae4a61dd5a45f",
+  "skill_version": "4.1.9",
+  "run": {
+    "model": "claude-sonnet-5-5",
+    "started_at": "2026-12-03T20:54:00.430Z",
+    "finished_at": "2026-12-03T20:54:30.375Z",
+    "duration_seconds": 30
+  },
+  "scope": [
+    "ai-repo-readiness",
+    "monorepo=No",
+    "Planning=Yes",
+    "AI-review=Yes"
+  ],
+  "target_harnesses": [
+    "claude-code",
+    "cursor"
+  ],
+  "is_monorepo": false,
+  "config": {
+    "path": ".ai-readiness.jsonc",
+    "found": true,
+    "answers_applied": {
+      "harnesses": [
+        "claude-code",
+        "cursor"
+      ],
+      "monorepo": "no",
+      "ai_review": "yes",
+      "ai_review_model": "different-model",
+      "planning_workflow": "github-issues",
+      "secret_scanning": "push-protection"
+    },
+    "paths_applied": {},
+    "skips_applied": [],
+    "answer_discrepancies": [],
+    "warnings": []
+  },
+  "config_save": {
+    "path": ".ai-readiness.jsonc",
+    "status": "unattended",
+    "found": true,
+    "created": false,
+    "saved": [],
+    "kept": []
+  },
+  "unattended": {
+    "trigger": "flag",
+    "inferred": [],
+    "not_found": {}
+  },
+  "summary": {
+    "pass": 57,
+    "partial": 14,
+    "fail": 8,
+    "na": 16,
+    "narrative": "The repo is strong on Foundations, Wayfinding and documentation. Most room for improvement is in guardrails and loop confidence: no agent tool hooks, no end-to-end suite, no review dimensions in AGENTS.md and a partial sandbox setup. The highest-leverage next step is adding agent tool hooks (e.g. a Claude Code hook running the linters) so the rules in AGENTS.md are enforced deterministically."
+  },
+  "checks": [
+    {
+      "id": "front-door-readme",
+      "number": 1,
+      "section": "Foundations",
+      "title": "Front-door README",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Front-door README"
+      },
+      "status": "Pass",
+      "evidence": "README.md: found what it is :7, install and run :81, where next :9. Confirm it says what the project is, how to install and run it, and where to go next.",
+      "remediation": "Make sure README.md says what the project is, how to install and run it, and where to go next (docs or contributing).",
+      "method": "hybrid",
+      "why": "Agents need a front door that orients humans and tools before they dig into the tree.",
+      "checked": "Inputs: foundations.readme.path, foundations.readme.non_blank_lines, foundations.readme.headings, foundations.readme.signals",
+      "found": "README.md: found what it is :7, install and run :81, where next :9. Confirm it says what the project is, how to install and run it, and where to go next.",
+      "verdict_why": "Pass based on: README.md: found what it is :7, install and run :81, where next :9. Confirm it says what the project is, how to install and run it, and where to go next."
+    },
+    {
+      "id": "locked-dependencies",
+      "number": 2,
+      "section": "Foundations",
+      "title": "Locked dependency versions",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Locked dependency versions"
+      },
+      "status": "Pass",
+      "evidence": "2/2 manifests locked.",
+      "remediation": null,
+      "method": "script",
+      "why": "Floating versions let the same clone resolve different dependencies from one day to the next, so an agent can't reproduce what the team built.",
+      "checked": "Inputs: foundations.locks",
+      "found": "2/2 manifests locked.",
+      "verdict_why": "Pass based on: 2/2 manifests locked."
+    },
+    {
+      "id": "smoke-tests",
+      "number": 3,
+      "section": "Foundations",
+      "title": "Smoke tests verify the app runs",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Clone-to-running path"
+      },
+      "status": "Pass",
+      "evidence": "App-launch signals: ai-repo-readiness-audit/scripts/lib/checks/smoke-tests.mjs.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Without a verified run path, agents “fix” setups they never actually booted.",
+      "checked": "Inputs: guardrails.tests.smoke_signals, guardrails.tests.smoke_directories, guardrails.tests.e2e_directories, inventory.task_runners[].targets, foundations.start_commands",
+      "found": "App-launch signals: ai-repo-readiness-audit/scripts/lib/checks/smoke-tests.mjs.",
+      "verdict_why": "Pass based on: App-launch signals: ai-repo-readiness-audit/scripts/lib/checks/smoke-tests.mjs."
+    },
+    {
+      "id": "clone-to-running",
+      "number": 4,
+      "section": "Foundations",
+      "title": "Clone-to-running path",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Clone-to-running path"
+      },
+      "status": "Pass",
+      "evidence": "README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "An agent can't ask a teammate how to get started, so a fresh clone has to reach a running target from written steps that exist.",
+      "checked": "Inputs: foundations.run_path",
+      "found": "README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…",
+      "verdict_why": "Pass based on: README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…"
+    },
+    {
+      "id": "declared-configuration",
+      "number": 5,
+      "section": "Foundations",
+      "title": "Declared configuration",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Declared configuration"
+      },
+      "status": "Partial",
+      "evidence": "CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
+      "remediation": "Add COMMIT_MESSAGE, EXEC_FILE, JOB_STATUS +2 more to CONTRIBUTING.md.",
+      "method": "script",
+      "why": "An agent that can't see which environment variables the code reads will guess or invent config values.",
+      "checked": "Inputs: foundations.config",
+      "found": "CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
+      "verdict_why": "Partial based on: CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Five env vars used in .github/scripts need adding to the existing CONTRIBUTING.md:245 list."
+      }
+    },
+    {
+      "id": "env-only-configuration",
+      "number": 6,
+      "section": "Foundations",
+      "title": "Credentials come from documented env vars",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Declared configuration"
+      },
+      "status": "N/A",
+      "evidence": "No login or secret-file steps for developing the repo and no secret-looking variables read in code (17 docs, scripts and CI files scanned).",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "A cloud sandbox has no browser or keychain, so an agent can only authenticate with tokens it is given as environment variables; a login that only prompts stops it.",
+      "checked": "Inputs: foundations.auth",
+      "found": "No login or secret-file steps for developing the repo and no secret-looking variables read in code (17 docs, scripts and CI files scanned).",
+      "verdict_why": "N/A based on: No login or secret-file steps for developing the repo and no secret-looking variables read in code (17 docs, scripts and CI files scanned)."
+    },
+    {
+      "id": "ignore-rules",
+      "number": 7,
+      "section": "Foundations",
+      "title": "Ignore rules that protect the repo",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Ignore rules that protect the repo"
+      },
+      "status": "Pass",
+      "evidence": ".gitignore covers 3/3 categories (env, deps, editor).",
+      "remediation": null,
+      "method": "script",
+      "why": "Ignore rules stop an agent's commits from picking up env files, dependency folders and build output.",
+      "checked": "Inputs: foundations.ignore",
+      "found": ".gitignore covers 3/3 categories (env, deps, editor).",
+      "verdict_why": "Pass based on: .gitignore covers 3/3 categories (env, deps, editor)."
+    },
+    {
+      "id": "reproducible-workspace",
+      "number": 8,
+      "section": "Foundations",
+      "title": "Reproducible workspace",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Reproducible workspace"
+      },
+      "status": "Pass",
+      "evidence": "Reproducible workspace: script/setup.",
+      "remediation": null,
+      "method": "script",
+      "why": "A devcontainer, Nix shell or setup script gives an agent the toolchain the team uses instead of whatever its environment happens to have.",
+      "checked": "Inputs: foundations.workspace",
+      "found": "Reproducible workspace: script/setup.",
+      "verdict_why": "Pass based on: Reproducible workspace: script/setup."
+    },
+    {
+      "id": "non-interactive-bootstrap",
+      "number": 9,
+      "section": "Foundations",
+      "title": "Non-interactive bootstrap",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Reproducible workspace"
+      },
+      "status": "Pass",
+      "evidence": "No prompts in script/setup (script/setup:1, named at README.md:174).",
+      "remediation": null,
+      "method": "script",
+      "why": "A cloud agent's sandbox has no terminal and often no Docker, so it needs a setup script it can find and run with no prompts.",
+      "checked": "Inputs: foundations.bootstrap, foundations.workspace.toolchain, foundations.workspace.devcontainer, foundations.workspace.containers, foundations.run_path.best",
+      "found": "No prompts in script/setup (script/setup:1, named at README.md:174).",
+      "verdict_why": "Pass based on: No prompts in script/setup (script/setup:1, named at README.md:174)."
+    },
+    {
+      "id": "local-service-stand-ins",
+      "number": 10,
+      "section": "Foundations",
+      "title": "Local stand-ins for services",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Local stand-ins for services"
+      },
+      "status": "N/A",
+      "evidence": "No service drivers in manifests and no service env vars (DATABASE_URL, REDIS_URL, ...).",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "With local stand-ins for databases, caches and queues, an agent can start the app and run its tests without access to shared services.",
+      "checked": "Inputs: foundations.services",
+      "found": "No service drivers in manifests and no service env vars (DATABASE_URL, REDIS_URL, ...).",
+      "verdict_why": "N/A based on: No service drivers in manifests and no service env vars (DATABASE_URL, REDIS_URL, ...)."
+    },
+    {
+      "id": "development-guide",
+      "number": 11,
+      "section": "Foundations",
+      "title": "A development guide with exact build/test/lint commands",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Build path written down"
+      },
+      "status": "Pass",
+      "evidence": "docs/DEVELOPMENT.md: 34/34 commands resolve.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Agents run the documented build, test and lint commands verbatim, so those commands have to be exact.",
+      "checked": "Inputs: doc_signals.development, doc_signals.build_ci, doc_classification.development_candidates, inventory.task_runners",
+      "found": "docs/DEVELOPMENT.md: 34/34 commands resolve.",
+      "verdict_why": "Pass based on: docs/DEVELOPMENT.md: 34/34 commands resolve."
+    },
+    {
+      "id": "restricted-network-ready",
+      "number": 12,
+      "section": "Foundations",
+      "title": "Tooling works behind a proxy and from a shallow clone",
+      "arm": {
+        "phase": "foundations",
+        "criterion": "Ready for a restricted network"
+      },
+      "status": "Pass",
+      "evidence": "No TLS bypass or hard-coded proxy in 10 files; history-dependent git describe (.github/workflows/release.yml:59): full-history checkout .github/workflows/release.yml:37.",
+      "remediation": "Make sure each history-dependent tool gets the history it needs from a shallow clone (deepen, fallback version or a shallow-clone check that warns).",
+      "method": "hybrid",
+      "why": "A cloud agent's sandbox sends traffic through a proxy with its own CA bundle and clones shallow, so TLS bypasses, CA-file overrides, hard-coded proxies, tools that ignore proxy settings and tools that need git history break there.",
+      "checked": "Inputs: foundations.network",
+      "found": "No TLS bypass or hard-coded proxy in 10 files; history-dependent git describe (.github/workflows/release.yml:59): full-history checkout .github/workflows/release.yml:37.",
+      "verdict_why": "Pass based on: No TLS bypass or hard-coded proxy in 10 files; history-dependent git describe (.github/workflows/release.yml:59): full-history checkout .github/workflows/release.yml:37."
+    },
+    {
+      "id": "agents-md-only-instruction-file",
+      "number": 13,
+      "section": "Wayfinding",
+      "title": "AGENTS.md is the only instruction file",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Partial",
+      "evidence": "CLAUDE.md is a symlink to AGENTS.md; AGENTS.md alone is enough: Claude Code v2.1.277+ reads AGENTS.md when there's no CLAUDE.md.",
+      "remediation": "Delete CLAUDE.md; Claude Code v2.1.277+ reads AGENTS.md when there's no CLAUDE.md.",
+      "method": "script",
+      "why": "When AGENTS.md is the one instruction file every harness reads, every agent gets the same instructions and no copy drifts.",
+      "checked": "Inputs: briefing.setup, briefing.harnesses, briefing.harness_source",
+      "found": "CLAUDE.md is a symlink to AGENTS.md; AGENTS.md alone is enough: Claude Code v2.1.277+ reads AGENTS.md when there's no CLAUDE.md.",
+      "verdict_why": "Partial based on: CLAUDE.md is a symlink to AGENTS.md; AGENTS.md alone is enough: Claude Code v2.1.277+ reads AGENTS.md when there's no CLAUDE.md.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "CLAUDE.md is a symlink to AGENTS.md; removing one file."
+      }
+    },
+    {
+      "id": "agents-md-under-100-lines",
+      "number": 14,
+      "section": "Wayfinding",
+      "title": "AGENTS.md is under 100 lines, counting @ imports",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Pass",
+      "evidence": "AGENTS.md 61 lines, no @ imports (100 or fewer).",
+      "remediation": null,
+      "method": "script",
+      "why": "Every line of the briefing competes with the task for attention, and models reliably follow only about 150 to 200 instructions.",
+      "checked": "Inputs: briefing.file, briefing.file, briefing.line_count, briefing.imports, briefing.unresolved_imports, briefing.total_lines",
+      "found": "AGENTS.md 61 lines, no @ imports (100 or fewer).",
+      "verdict_why": "Pass based on: AGENTS.md 61 lines, no @ imports (100 or fewer)."
+    },
+    {
+      "id": "agents-md-non-discoverable",
+      "number": 15,
+      "section": "Wayfinding",
+      "title": "Contains only what agents cannot discover",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Partial",
+      "evidence": "1 discoverable: AGENTS.md:32-33 restated task-runner target.",
+      "remediation": "Remove the directory trees, restated runner commands and lint-enforced style rules listed in Evidence from AGENTS.md.",
+      "method": "hybrid",
+      "why": "Lines that restate what the code already shows cost context in every session without telling the agent anything new.",
+      "checked": "Inputs: briefing.file, agents_md_signals.discoverable, inventory.task_runners, inventory.linter_configs",
+      "found": "1 discoverable: AGENTS.md:32-33 restated task-runner target.",
+      "verdict_why": "Partial based on: 1 discoverable: AGENTS.md:32-33 restated task-runner target.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "One restated runner target at AGENTS.md:32-33 in a 61-line file."
+      }
+    },
+    {
+      "id": "domain-glossary",
+      "number": 16,
+      "section": "Wayfinding",
+      "title": "Domain glossary (recommended)",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Pass",
+      "evidence": "AGENTS.md:9 \"## Glossary\": 4 terms.",
+      "remediation": null,
+      "method": "script",
+      "why": "A glossary maps the team's business terms to code concepts, so an agent searches for the right names.",
+      "checked": "Inputs: briefing.file, agents_md_signals.glossary",
+      "found": "AGENTS.md:9 \"## Glossary\": 4 terms.",
+      "verdict_why": "Pass based on: AGENTS.md:9 \"## Glossary\": 4 terms."
+    },
+    {
+      "id": "long-form-doc-references",
+      "number": 17,
+      "section": "Wayfinding",
+      "title": "References to long-form docs",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Pass",
+      "evidence": "all_refs: 4, same_repo_url_refs: 0, referenced_paths: 4 (Claude Code targeted).",
+      "remediation": null,
+      "method": "script",
+      "why": "Pointing to long docs by plain path lets the agent load them when a task needs them instead of at every session start.",
+      "checked": "Inputs: briefing.file, agents_md_references.all_refs, agents_md_references.same_repo_url_refs, agents_md_references.referenced_paths, agents_md_references.broken_refs, agents_md_references.broken_same_repo_urls",
+      "found": "all_refs: 4, same_repo_url_refs: 0, referenced_paths: 4 (Claude Code targeted).",
+      "verdict_why": "Pass based on: all_refs: 4, same_repo_url_refs: 0, referenced_paths: 4 (Claude Code targeted)."
+    },
+    {
+      "id": "skill-and-tool-direction",
+      "number": 18,
+      "section": "Wayfinding",
+      "title": "Direction to use specific skills/tools",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Pass",
+      "evidence": "3 tool directions: AGENTS.md:52 edit-checks, AGENTS.md:51 ai-repo-readiness-audit, AGENTS.md:52 phrase.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Told which skills and tools the common workflows use, such as a Playwright MCP for screenshots, an agent reaches for them instead of improvising.",
+      "checked": "Inputs: briefing.file, agents_md_signals.tool_directions, skill_packages.packages[].name, mcp.global_servers[].name",
+      "found": "3 tool directions: AGENTS.md:52 edit-checks, AGENTS.md:51 ai-repo-readiness-audit, AGENTS.md:52 phrase.",
+      "verdict_why": "Pass based on: 3 tool directions: AGENTS.md:52 edit-checks, AGENTS.md:51 ai-repo-readiness-audit, AGENTS.md:52 phrase."
+    },
+    {
+      "id": "architecture-docs-referenced",
+      "number": 19,
+      "section": "Wayfinding",
+      "title": "Architecture and development docs are referenced from AGENTS.md",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Pass",
+      "evidence": "arch: docs/ARCHITECTURE.md; dev: docs/DEVELOPMENT.md +1 more (of 1 arch / 2 dev candidates).",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Agents rarely open docs the briefing doesn't name, so ARCHITECTURE.md and DEVELOPMENT.md need a reference from AGENTS.md.",
+      "checked": "Inputs: briefing.file, doc_signals.architecture, doc_signals.development, agents_md_references.all_refs, agents_md_references.same_repo_url_refs",
+      "found": "arch: docs/ARCHITECTURE.md; dev: docs/DEVELOPMENT.md +1 more (of 1 arch / 2 dev candidates).",
+      "verdict_why": "Pass based on: arch: docs/ARCHITECTURE.md; dev: docs/DEVELOPMENT.md +1 more (of 1 arch / 2 dev candidates)."
+    },
+    {
+      "id": "no-long-code-blocks",
+      "number": 20,
+      "section": "Wayfinding",
+      "title": "No long code blocks or full scripts in AGENTS.md",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Pass",
+      "evidence": "No code blocks in AGENTS.md.",
+      "remediation": null,
+      "method": "script",
+      "why": "Full scripts in the briefing get copied wholesale, while a short exemplar shows the convention without the bulk.",
+      "checked": "Inputs: briefing.file, briefing.file, briefing.code_blocks, briefing.code_block_files",
+      "found": "No code blocks in AGENTS.md.",
+      "verdict_why": "Pass based on: No code blocks in AGENTS.md."
+    },
+    {
+      "id": "no-placeholders",
+      "number": 21,
+      "section": "Wayfinding",
+      "title": "No placeholders",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Pass",
+      "evidence": "placeholder_hits empty in agents_md_hygiene and every documentation_set file (code blocks skipped).",
+      "remediation": null,
+      "method": "script",
+      "why": "A \"coming soon\" or to-do note in the briefing invites the agent to leave its own work unfinished too.",
+      "checked": "Inputs: agents_md_hygiene.placeholder_hits, documentation_set.files[].placeholder_hits",
+      "found": "placeholder_hits empty in agents_md_hygiene and every documentation_set file (code blocks skipped).",
+      "verdict_why": "Pass based on: placeholder_hits empty in agents_md_hygiene and every documentation_set file (code blocks skipped)."
+    },
+    {
+      "id": "nested-agents-md",
+      "number": 22,
+      "section": "Wayfinding",
+      "title": "Nested AGENTS.md per package",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "N/A",
+      "evidence": "answers.monorepo: \"no\" — not a monorepo; nested AGENTS.md not needed.",
+      "remediation": null,
+      "method": "script",
+      "why": "Agents read the nearest AGENTS.md, so in a monorepo each package can carry instructions tailored to it.",
+      "checked": "Inputs: answers.monorepo, agents_md_signals.monorepo_packages, inventory.projects.suggested_monorepo, inventory.projects.list[].instruction, briefing.harnesses",
+      "found": "answers.monorepo: \"no\" — not a monorepo; nested AGENTS.md not needed.",
+      "verdict_why": "N/A based on: answers.monorepo: \"no\" — not a monorepo; nested AGENTS.md not needed."
+    },
+    {
+      "id": "agents-md-skill-extraction",
+      "number": 23,
+      "section": "Wayfinding",
+      "title": "AGENTS.md line count does not signal skill-extraction need",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Agent briefing file"
+      },
+      "status": "Pass",
+      "evidence": "briefing.total_lines: 61 (200 or fewer, with @ imports).",
+      "remediation": null,
+      "method": "script",
+      "why": "A briefing past 200 lines is a sign its domain and workflow guidance belongs in skills that load on demand.",
+      "checked": "Inputs: briefing.file, briefing.total_lines, skill_packages.detected",
+      "found": "briefing.total_lines: 61 (200 or fewer, with @ imports).",
+      "verdict_why": "Pass based on: briefing.total_lines: 61 (200 or fewer, with @ imports)."
+    },
+    {
+      "id": "long-form-docs",
+      "number": 24,
+      "section": "Wayfinding",
+      "title": "Long-form documentation exists",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "System map"
+      },
+      "status": "Pass",
+      "evidence": "documentation_set.files: 8 (docs/ARCHITECTURE.md, docs/DEVELOPMENT.md, docs/SUPPORTED-STACK.md +5 more).",
+      "remediation": null,
+      "method": "script",
+      "why": "A docs/ folder holds the detail an agent needs for specific areas without bloating the always-loaded briefing.",
+      "checked": "Inputs: documentation_set.files",
+      "found": "documentation_set.files: 8 (docs/ARCHITECTURE.md, docs/DEVELOPMENT.md, docs/SUPPORTED-STACK.md +5 more).",
+      "verdict_why": "Pass based on: documentation_set.files: 8 (docs/ARCHITECTURE.md, docs/DEVELOPMENT.md, docs/SUPPORTED-STACK.md +5 more)."
+    },
+    {
+      "id": "architecture-doc",
+      "number": 25,
+      "section": "Wayfinding",
+      "title": "An architecture/design doc exists",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "System map"
+      },
+      "status": "Pass",
+      "evidence": "docs/ARCHITECTURE.md: 4 design headings (:1 Architecture, :3 Overview +2 more), names 4/4 top-level dirs. Confirm it describes the system: components, how they fit, key decisions.",
+      "remediation": "Make docs/ARCHITECTURE.md describe the components, how they fit together and the key decisions.",
+      "method": "hybrid",
+      "why": "An architecture doc gives an agent the high-level structure, patterns and key decisions before it changes code that depends on them.",
+      "checked": "Inputs: doc_signals.architecture, doc_signals.adr_dirs, doc_classification.architecture_candidates",
+      "found": "docs/ARCHITECTURE.md: 4 design headings (:1 Architecture, :3 Overview +2 more), names 4/4 top-level dirs. Confirm it describes the system: components, how they fit, key decisions.",
+      "verdict_why": "Pass based on: docs/ARCHITECTURE.md: 4 design headings (:1 Architecture, :3 Overview +2 more), names 4/4 top-level dirs. Confirm it describes the system: components, how they fit, key decisions."
+    },
+    {
+      "id": "doc-files-under-500-lines",
+      "number": 26,
+      "section": "Wayfinding",
+      "title": "All documentation-set files are under 500 lines",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "System map"
+      },
+      "status": "Pass",
+      "evidence": "All 8 documentation_set.files under_500_lines: true; largest docs/DEVELOPMENT.md (324).",
+      "remediation": null,
+      "method": "script",
+      "why": "Docs under 500 lines give an agent more detail than AGENTS.md without overloading its context.",
+      "checked": "Inputs: documentation_set.files[].under_500_lines, documentation_set.files[].line_count, documentation_set.excluded_generated",
+      "found": "All 8 documentation_set.files under_500_lines: true; largest docs/DEVELOPMENT.md (324).",
+      "verdict_why": "Pass based on: All 8 documentation_set.files under_500_lines: true; largest docs/DEVELOPMENT.md (324)."
+    },
+    {
+      "id": "repo-structure-documented",
+      "number": 27,
+      "section": "Wayfinding",
+      "title": "Repo structure is documented",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "System map"
+      },
+      "status": "Pass",
+      "evidence": "7 folder mentions in 3 docs, e.g. README.md:9 ai-repo-readiness-audit/, README.md:28 docs/, README.md:174 script/ +4 more.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "When the docs explain the main folders, an agent knows where a change belongs without traversing the whole tree.",
+      "checked": "Inputs: wayfinding.structure.apps[].source_lines, wayfinding.structure.boundary_tools, wayfinding.structure_docs.mentions, wayfinding.structure_docs.docs_skipped",
+      "found": "7 folder mentions in 3 docs, e.g. README.md:9 ai-repo-readiness-audit/, README.md:28 docs/, README.md:174 script/ +4 more.",
+      "verdict_why": "Pass based on: 7 folder mentions in 3 docs, e.g. README.md:9 ai-repo-readiness-audit/, README.md:28 docs/, README.md:174 script/ +4 more."
+    },
+    {
+      "id": "commit-and-branch-conventions",
+      "number": 28,
+      "section": "Wayfinding",
+      "title": "Commit message and branch naming conventions",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Written conventions"
+      },
+      "status": "Pass",
+      "evidence": "commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Agents write commits and branches all day, and can follow the team's naming only if it is written down.",
+      "checked": "Inputs: briefing.file, agents_md_signals.conventions, git_history.shallow",
+      "found": "commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional.",
+      "verdict_why": "Pass based on: commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional."
+    },
+    {
+      "id": "coding-standards",
+      "number": 29,
+      "section": "Wayfinding",
+      "title": "General coding standards and practices",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Written conventions"
+      },
+      "status": "Pass",
+      "evidence": "AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test.",
+      "remediation": null,
+      "method": "ai",
+      "why": "Practices a linter can't enforce, such as TDD or a review checklist for finished work, reach an agent only when they are written down.",
+      "checked": "Rubric for “General coding standards and practices” in references/checks.md",
+      "found": "AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test.",
+      "verdict_why": "Pass based on: AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test."
+    },
+    {
+      "id": "contracts-in-source",
+      "number": 30,
+      "section": "Wayfinding",
+      "title": "Contracts in source",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Contracts in source"
+      },
+      "status": "N/A",
+      "evidence": "wayfinding.contracts.apps: [] — no web framework or database dependency in any app's manifests.",
+      "remediation": null,
+      "method": "script",
+      "why": "API and data schemas in the repo tell an agent what a correct change looks like at the boundaries.",
+      "checked": "Inputs: wayfinding.contracts.apps, wayfinding.contracts.shared, inventory.projects.list[].dir",
+      "found": "wayfinding.contracts.apps: [] — no web framework or database dependency in any app's manifests.",
+      "verdict_why": "N/A based on: wayfinding.contracts.apps: [] — no web framework or database dependency in any app's manifests."
+    },
+    {
+      "id": "docs-kept-current",
+      "number": 31,
+      "section": "Wayfinding",
+      "title": "Guidance for keeping docs current",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Docs that keep pace"
+      },
+      "status": "Pass",
+      "evidence": "Doc upkeep instruction at AGENTS.md:26: \"**Docs:** Update `docs/ARCHITECTURE.md` when the system structure changes. Updat\".",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Without a habit of updating docs as part of the work they drift, and an agent trusts whatever they say.",
+      "checked": "Inputs: briefing.file, agents_md_signals.docs_upkeep",
+      "found": "Doc upkeep instruction at AGENTS.md:26: \"**Docs:** Update `docs/ARCHITECTURE.md` when the system structure changes. Updat\".",
+      "verdict_why": "Pass based on: Doc upkeep instruction at AGENTS.md:26: \"**Docs:** Update `docs/ARCHITECTURE.md` when the system structure changes. Updat\"."
+    },
+    {
+      "id": "doc-paths-resolve",
+      "number": 32,
+      "section": "Wayfinding",
+      "title": "Doc paths resolve",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Docs that keep pace"
+      },
+      "status": "Pass",
+      "evidence": "All 88 paths the key docs name resolve (README.md, AGENTS.md, CONTRIBUTING.md +1 more); 1 only as the tail of a longer path, e.g. docs/DEVELOPMENT.md:120 `lib/detectors/utils.mjs`. 8 file names witho…",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "A path in the key docs that points nowhere sends an agent looking for a file that doesn't exist.",
+      "checked": "Inputs: wayfinding.docs_refs.docs, wayfinding.docs_refs.checked, wayfinding.docs_refs.broken, wayfinding.docs_refs.missing_names, wayfinding.docs_refs.missing_names_count",
+      "found": "All 88 paths the key docs name resolve (README.md, AGENTS.md, CONTRIBUTING.md +1 more); 1 only as the tail of a longer path, e.g. docs/DEVELOPMENT.md:120 `lib/detectors/utils.mjs`. 8 file names witho…",
+      "verdict_why": "Pass based on: All 88 paths the key docs name resolve (README.md, AGENTS.md, CONTRIBUTING.md +1 more); 1 only as the tail of a longer path, e.g. docs/DEVELOPMENT.md:120 `lib/detectors/utils.mjs`. 8 file names witho…"
+    },
+    {
+      "id": "docs-match-code",
+      "number": 33,
+      "section": "Wayfinding",
+      "title": "Docs match the code",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Docs that keep pace"
+      },
+      "status": "Pass",
+      "evidence": "Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json).",
+      "remediation": null,
+      "method": "ai",
+      "why": "Out-of-date docs are worse than none, because an agent will trust them.",
+      "checked": "Rubric for “Docs match the code” in references/checks.md",
+      "found": "Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json).",
+      "verdict_why": "Pass based on: Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json)."
+    },
+    {
+      "id": "ships-agent-skills",
+      "number": 34,
+      "section": "Wayfinding",
+      "title": "The repo ships agent skills",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Reusable agent playbooks"
+      },
+      "status": "Pass",
+      "evidence": "2 committed skill packages: .agents/skills (1), top level (1).",
+      "remediation": null,
+      "method": "script",
+      "why": "Packaging team practices as installable skills lets agents load them on demand instead of carrying them in AGENTS.md.",
+      "checked": "Inputs: skills_directory.shipped.folders, skills_directory.shipped.plugins, skills_directory.shipped.submodules, skills_directory.shipped.remote_plugins",
+      "found": "2 committed skill packages: .agents/skills (1), top level (1).",
+      "verdict_why": "Pass based on: 2 committed skill packages: .agents/skills (1), top level (1)."
+    },
+    {
+      "id": "skills-in-every-harness",
+      "number": 35,
+      "section": "Wayfinding",
+      "title": "Skills ship where every targeted harness reads them",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Reusable agent playbooks"
+      },
+      "status": "Pass",
+      "evidence": "1 skill; found by claude-code 1/1, cursor 1/1. Outside every skills folder and plugin: ai-repo-readiness-audit.",
+      "remediation": "If agents here should use ai-repo-readiness-audit, move it to .agents/skills.",
+      "method": "hybrid",
+      "why": "Skills help only the harnesses that find them, so they belong in the folders every targeted harness reads.",
+      "checked": "Inputs: skills_directory.shipped.reach, skills_directory.shipped.submodules, skills_directory.shipped.remote_plugins, skills_directory.agents_skills_dir.configured_paths, inventory.harness_files.suggested_harnesses",
+      "found": "1 skill; found by claude-code 1/1, cursor 1/1. Outside every skills folder and plugin: ai-repo-readiness-audit.",
+      "verdict_why": "Pass based on: 1 skill; found by claude-code 1/1, cursor 1/1. Outside every skills folder and plugin: ai-repo-readiness-audit."
+    },
+    {
+      "id": "skill-descriptions",
+      "number": 36,
+      "section": "Wayfinding",
+      "title": "Each skill package has a description: field",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Reusable agent playbooks"
+      },
+      "status": "Pass",
+      "evidence": "skill_packages.all_have_descriptions: true (2 packages).",
+      "remediation": null,
+      "method": "script",
+      "why": "A skill's description is the part an agent always sees and decides when the rest loads, so a skill without one may never be used.",
+      "checked": "Inputs: skill_packages.detected, skill_packages.all_have_descriptions, skill_packages.packages[].has_description, skill_packages.untracked",
+      "found": "skill_packages.all_have_descriptions: true (2 packages).",
+      "verdict_why": "Pass based on: skill_packages.all_have_descriptions: true (2 packages)."
+    },
+    {
+      "id": "skills-cover-org-knowledge",
+      "number": 37,
+      "section": "Wayfinding",
+      "title": "Skills cover organizational knowledge",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Reusable agent playbooks"
+      },
+      "status": "Pass",
+      "evidence": "skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub.",
+      "remediation": null,
+      "method": "ai",
+      "why": "Skills that capture framework guidance and discipline expertise, such as testing strategy or security review, give agents the team's know-how rather than generic defaults.",
+      "checked": "Rubric for “Skills cover organizational knowledge” in references/checks.md",
+      "found": "skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub.",
+      "verdict_why": "Pass based on: skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub."
+    },
+    {
+      "id": "monorepo-skill-scoping",
+      "number": 38,
+      "section": "Wayfinding",
+      "title": "Monorepo: file-path-scoped rules say which skills apply where",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Reusable agent playbooks"
+      },
+      "status": "N/A",
+      "evidence": "answers.monorepo: \"no\" — not a monorepo, so path-scoped skills are not needed.",
+      "remediation": null,
+      "method": "ai",
+      "why": "A frontend skill shouldn't load while an agent works in a backend service, so a monorepo's rules say which skills apply where.",
+      "checked": "Rubric for “Monorepo: file-path-scoped rules say which skills apply where” in references/checks.md",
+      "found": "answers.monorepo: \"no\" — not a monorepo, so path-scoped skills are not needed.",
+      "verdict_why": "N/A based on: answers.monorepo: \"no\" — not a monorepo, so path-scoped skills are not needed."
+    },
+    {
+      "id": "skills-versioned",
+      "number": 39,
+      "section": "Wayfinding",
+      "title": "Skills are version-controlled and updated",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Reusable agent playbooks"
+      },
+      "status": "Pass",
+      "evidence": "All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months.",
+      "remediation": null,
+      "method": "script",
+      "why": "Skills kept in version control and updated as practices evolve stop agents from following practices the team has dropped.",
+      "checked": "Inputs: skill_packages.detected, skill_packages.packages[].committed, skill_packages.packages[].last_commit_iso, skill_packages.untracked, repo_first_commit_iso, generated_at, git_history.shallow",
+      "found": "All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months.",
+      "verdict_why": "Pass based on: All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months."
+    },
+    {
+      "id": "mcp-server-docs",
+      "number": 40,
+      "section": "Wayfinding",
+      "title": "Docs say when and how to use each MCP server, and how to authenticate",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Reusable agent playbooks"
+      },
+      "status": "N/A",
+      "evidence": "No MCP servers in the repo's settings, subagents or docs.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "An agent uses a configured MCP server well only when the docs say when to use it and how to authenticate.",
+      "checked": "Inputs: answers.harnesses, mcp.server_docs.servers, mcp.agent_configs[].description",
+      "found": "No MCP servers in the repo's settings, subagents or docs.",
+      "verdict_why": "N/A based on: No MCP servers in the repo's settings, subagents or docs."
+    },
+    {
+      "id": "destructive-action-guardrails",
+      "number": 41,
+      "section": "Wayfinding",
+      "title": "Guardrails against destructive actions",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "No-go zones stated"
+      },
+      "status": "Partial",
+      "evidence": "claude-code: blocks none; cursor: blocks none; AGENTS.md names git push --force, rm -rf.",
+      "remediation": "Deny or ask before destructive commands (rm -rf, git push --force, git reset --hard) in claude-code, cursor's committed settings or a pre-tool hook, and name them in AGENTS.md.",
+      "method": "script",
+      "why": "Guardrails against destructive commands lower the blast radius when an agent misjudges an action.",
+      "checked": "Inputs: agents_md_signals.destructive.harness_guards, agents_md_signals.destructive.prose_commands, agents_md_signals.destructive.prose_hits",
+      "found": "claude-code: blocks none; cursor: blocks none; AGENTS.md names git push --force, rm -rf.",
+      "verdict_why": "Partial based on: claude-code: blocks none; cursor: blocks none; AGENTS.md names git push --force, rm -rf.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Add deny rules to a single .claude/settings.json; AGENTS.md already names the commands."
+      }
+    },
+    {
+      "id": "no-go-zones",
+      "number": 42,
+      "section": "Wayfinding",
+      "title": "No-go zones stated",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "No-go zones stated"
+      },
+      "status": "N/A",
+      "evidence": "No generated, vendored, migration or CODEOWNERS-owned paths, and no boundaries section in AGENTS.md.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Agents need explicit boundaries: generated code, vendored folders and migrations each need a stated alternative to editing them by hand.",
+      "checked": "Inputs: briefing.file, wayfinding.no_go_zones.zones, wayfinding.no_go_zones.boundaries_section, wayfinding.no_go_zones.block_files, briefing.file",
+      "found": "No generated, vendored, migration or CODEOWNERS-owned paths, and no boundaries section in AGENTS.md.",
+      "verdict_why": "N/A based on: No generated, vendored, migration or CODEOWNERS-owned paths, and no boundaries section in AGENTS.md."
+    },
+    {
+      "id": "files-under-1000-lines",
+      "number": 43,
+      "section": "Wayfinding",
+      "title": "Files stay under 1,000 lines",
+      "arm": {
+        "phase": "wayfinding",
+        "criterion": "Navigable structure"
+      },
+      "status": "Partial",
+      "evidence": ".: 178 files, 9 file(s) >1k lines (5.1%, e.g. ai-repo-readiness-audit/scripts/lib/tight-loops.mjs 2,239).",
+      "remediation": "Split files over 1,000 lines (ai-repo-readiness-audit/scripts/lib/tight-loops.mjs, ai-repo-readiness-audit/scripts/lib/render-html.mjs +1 more) so 2% or fewer of each app's files exceed it.",
+      "method": "script",
+      "why": "A god file forces an agent to load thousands of lines to change one function.",
+      "checked": "Inputs: wayfinding.structure.apps[].oversized_count, wayfinding.structure.apps[].source_files, wayfinding.structure.apps[].oversized_sample, wayfinding.structure.generated_excluded",
+      "found": ".: 178 files, 9 file(s) >1k lines (5.1%, e.g. ai-repo-readiness-audit/scripts/lib/tight-loops.mjs 2,239).",
+      "verdict_why": "Partial based on: .: 178 files, 9 file(s) >1k lines (5.1%, e.g. ai-repo-readiness-audit/scripts/lib/tight-loops.mjs 2,239).",
+      "effort": {
+        "scope": "high",
+        "friction": "low",
+        "band": "1-2d",
+        "size": "L",
+        "why": "9 files over 1k lines, e.g. scripts/lib/tight-loops.mjs at 2,239; recent refactor(inventory) shows the pattern."
+      }
+    },
+    {
+      "id": "pre-commit-lint",
+      "number": 44,
+      "section": "Tight Loops",
+      "title": "Linting runs in pre-commit",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Lint gate"
+      },
+      "status": "Pass",
+      "evidence": "pre_commit.tools.lint: eslint, markdownlint.",
+      "remediation": null,
+      "method": "script",
+      "why": "Linting before commit catches style and syntax issues before code leaves the agent's machine, while the change is still in context.",
+      "checked": "Inputs: guardrails.pre_commit.detected, guardrails.pre_commit.tools.lint, guardrails.pre_commit.pre_push_only.lint, inventory.ecosystems.detected[].name, guardrails.lint_suppressions",
+      "found": "pre_commit.tools.lint: eslint, markdownlint.",
+      "verdict_why": "Pass based on: pre_commit.tools.lint: eslint, markdownlint."
+    },
+    {
+      "id": "pre-commit-in-ci",
+      "number": 45,
+      "section": "Tight Loops",
+      "title": "All pre-commit checks also run in CI",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Lint gate"
+      },
+      "status": "Partial",
+      "evidence": "coverage (pre-commit/CI): lint pc/ci, format pc/-, typecheck -/-, test pc/ci.",
+      "remediation": "Add format to CI so the pre-commit checks can't be skipped with --no-verify.",
+      "method": "script",
+      "why": "Hooks can be skipped, so CI enforcing the same checks gives defense in depth.",
+      "checked": "Inputs: guardrails.coverage, guardrails.ci_workflows.detected",
+      "found": "coverage (pre-commit/CI): lint pc/ci, format pc/-, typecheck -/-, test pc/ci.",
+      "verdict_why": "Partial based on: coverage (pre-commit/CI): lint pc/ci, format pc/-, typecheck -/-, test pc/ci.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Add one format step to the existing pr-checks workflow."
+      }
+    },
+    {
+      "id": "pre-commit-type-check",
+      "number": 46,
+      "section": "Tight Loops",
+      "title": "Type checking runs in pre-commit where applicable",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Type safety"
+      },
+      "status": "N/A",
+      "evidence": "No detected ecosystem has type checking (ecosystems: [\"node\"]; node without TypeScript and ruby without Sorbet excluded).",
+      "remediation": null,
+      "method": "script",
+      "why": "Type errors caught at commit time reach the agent in seconds rather than after a CI run.",
+      "checked": "Inputs: guardrails.pre_commit.tools.typecheck, guardrails.pre_commit.compile, guardrails.pre_commit.compile_pre_push, guardrails.pre_commit.pre_push_only, guardrails.ci_workflows.tools.typecheck, inventory.ecosystems.detected[].typecheck, inventory.ecosystems.languages",
+      "found": "No detected ecosystem has type checking (ecosystems: [\"node\"]; node without TypeScript and ruby without Sorbet excluded).",
+      "verdict_why": "N/A based on: No detected ecosystem has type checking (ecosystems: [\"node\"]; node without TypeScript and ruby without Sorbet excluded)."
+    },
+    {
+      "id": "strict-types",
+      "number": 47,
+      "section": "Tight Loops",
+      "title": "Strict type settings",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Type safety"
+      },
+      "status": "N/A",
+      "evidence": "No type-checked language (ecosystems: node; JS without TS and Ruby without Sorbet excluded).",
+      "remediation": null,
+      "method": "script",
+      "why": "Strict type settings, with escape hatches kept rare, turn many of an agent's mistakes into errors it can see and fix itself.",
+      "checked": "Inputs: tight-loops.apps[].ecosystems, tight-loops.apps[].types",
+      "found": "No type-checked language (ecosystems: node; JS without TS and Ruby without Sorbet excluded).",
+      "verdict_why": "N/A based on: No type-checked language (ecosystems: node; JS without TS and Ruby without Sorbet excluded)."
+    },
+    {
+      "id": "pre-commit-format",
+      "number": 48,
+      "section": "Tight Loops",
+      "title": "Formatting runs in pre-commit",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Automatic formatting"
+      },
+      "status": "Pass",
+      "evidence": "pre_commit.tools.format: prettier.",
+      "remediation": null,
+      "method": "script",
+      "why": "Formatting in a hook is deterministic, so no agent spends tokens on style a tool can apply.",
+      "checked": "Inputs: guardrails.pre_commit.detected, guardrails.pre_commit.tools.format, guardrails.pre_commit.pre_push_only.format, inventory.ecosystems.detected[].name",
+      "found": "pre_commit.tools.format: prettier.",
+      "verdict_why": "Pass based on: pre_commit.tools.format: prettier."
+    },
+    {
+      "id": "pre-commit-framework",
+      "number": 49,
+      "section": "Tight Loops",
+      "title": "Pre-commit framework is configured",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Checks before commit"
+      },
+      "status": "Pass",
+      "evidence": "pre_commit.detected: true; frameworks: git-hooks-dir (.githooks/).",
+      "remediation": null,
+      "method": "script",
+      "why": "A pre-commit framework installs the same hooks for every contributor, human or agent.",
+      "checked": "Inputs: guardrails.pre_commit.detected, guardrails.pre_commit.frameworks[].name, guardrails.pre_commit.frameworks[].config_path",
+      "found": "pre_commit.detected: true; frameworks: git-hooks-dir (.githooks/).",
+      "verdict_why": "Pass based on: pre_commit.detected: true; frameworks: git-hooks-dir (.githooks/)."
+    },
+    {
+      "id": "agent-tool-hooks",
+      "number": 50,
+      "section": "Tight Loops",
+      "title": "Agent tool hooks are configured",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Checks before commit"
+      },
+      "status": "Fail",
+      "evidence": "agent_hooks by harness: claude-code none; cursor none.",
+      "remediation": "Add agent hooks that run the formatter/linter after edits (e.g. Claude Code PostToolUse on Edit|Write).",
+      "method": "hybrid",
+      "why": "Agent tool hooks run formatting and linting after each edit, so the agent doesn't have to remember to.",
+      "checked": "Inputs: guardrails.agent_hooks.by_harness, guardrails.agent_hooks.hooks[].kind, answers.harnesses",
+      "found": "agent_hooks by harness: claude-code none; cursor none.",
+      "verdict_why": "Fail based on: agent_hooks by harness: claude-code none; cursor none.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "One Claude Code PostToolUse hook running existing npm run lint scripts."
+      }
+    },
+    {
+      "id": "pre-commit-unit-tests",
+      "number": 51,
+      "section": "Tight Loops",
+      "title": "Unit tests run in pre-commit",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "One-command tests"
+      },
+      "status": "Pass",
+      "evidence": "pre_commit.tools.test: node --test, npm test.",
+      "remediation": null,
+      "method": "script",
+      "why": "Unit tests at commit time are the shortest loop an agent has for learning whether its change still works.",
+      "checked": "Inputs: guardrails.pre_commit.tools.test, guardrails.pre_commit.pre_push_only.test, guardrails.ci_workflows.tools.test",
+      "found": "pre_commit.tools.test: node --test, npm test.",
+      "verdict_why": "Pass based on: pre_commit.tools.test: node --test, npm test."
+    },
+    {
+      "id": "readable-test-cases",
+      "number": 52,
+      "section": "Tight Loops",
+      "title": "Human-readable test cases exist",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "One-command tests"
+      },
+      "status": "Pass",
+      "evidence": "tests.files.total: 71; avg_name_words: 12.2; e.g. [\"Check agents-md-under-100-lines counts w\",\"Check agents-md-under-100-lines: an AGEN\",\"agentsMdReferences: referenced, unrefere\",\"agentsMdReferences…",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Human-readable test cases give an agent a way to check its own change against what the code is meant to do.",
+      "checked": "Inputs: guardrails.tests.files.total, guardrails.tests.files.avg_name_words, guardrails.tests.files.names, guardrails.tests.test_directories",
+      "found": "tests.files.total: 71; avg_name_words: 12.2; e.g. [\"Check agents-md-under-100-lines counts w\",\"Check agents-md-under-100-lines: an AGEN\",\"agentsMdReferences: referenced, unrefere\",\"agentsMdReferences…",
+      "verdict_why": "Pass based on: tests.files.total: 71; avg_name_words: 12.2; e.g. [\"Check agents-md-under-100-lines counts w\",\"Check agents-md-under-100-lines: an AGEN\",\"agentsMdReferences: referenced, unrefere\",\"agentsMdReferences…"
+    },
+    {
+      "id": "one-command-tests",
+      "number": 53,
+      "section": "Tight Loops",
+      "title": "One-command tests",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "One-command tests"
+      },
+      "status": "Pass",
+      "evidence": "71 test files; docs/DEVELOPMENT.md:78 `npm test` runs tests and takes a file path.",
+      "remediation": null,
+      "method": "script",
+      "why": "One documented command that can also run a single file lets an agent test what it changed in seconds instead of minutes.",
+      "checked": "Inputs: tight-loops.apps[].tests",
+      "found": "71 test files; docs/DEVELOPMENT.md:78 `npm test` runs tests and takes a file path.",
+      "verdict_why": "Pass based on: 71 test files; docs/DEVELOPMENT.md:78 `npm test` runs tests and takes a file path."
+    },
+    {
+      "id": "headless-dev-loop",
+      "number": 54,
+      "section": "Tight Loops",
+      "title": "Headless dev loop",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "One-command tests"
+      },
+      "status": "Pass",
+      "evidence": "docs/DEVELOPMENT.md:78 `npm test` needs no Docker, service or login in its recipe or the steps before it; the test setup starts no containers.",
+      "remediation": null,
+      "method": "script",
+      "why": "A cloud agent's sandbox has no Docker daemon, running services, signed-in CLI or linked account, so builds and tests that need one of them can't run where the agent works.",
+      "checked": "Inputs: tight-loops.apps[].tests.test_files, tight-loops.apps[].headless",
+      "found": "docs/DEVELOPMENT.md:78 `npm test` needs no Docker, service or login in its recipe or the steps before it; the test setup starts no containers.",
+      "verdict_why": "Pass based on: docs/DEVELOPMENT.md:78 `npm test` needs no Docker, service or login in its recipe or the steps before it; the test setup starts no containers."
+    },
+    {
+      "id": "end-to-end-confidence",
+      "number": 55,
+      "section": "Tight Loops",
+      "title": "End-to-end confidence",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "End-to-end confidence"
+      },
+      "status": "Fail",
+      "evidence": "No e2e/integration suite (e2e dirs, browser or device test tools, testcontainers, *IT/*E2ETest, pytest marker, or skill evals). Confirm no skill evals exist under another name.",
+      "remediation": "Add evals for the 1 skill package (e.g. promptfoo or an evals/ suite) and run them in CI.",
+      "method": "hybrid",
+      "why": "Unit tests can pass while the system breaks, and integration or end-to-end suites in CI catch what they miss.",
+      "checked": "Inputs: tight-loops.apps[].e2e.suites",
+      "found": "No e2e/integration suite (e2e dirs, browser or device test tools, testcontainers, *IT/*E2ETest, pytest marker, or skill evals). Confirm no skill evals exist under another name.",
+      "verdict_why": "Fail based on: No e2e/integration suite (e2e dirs, browser or device test tools, testcontainers, *IT/*E2ETest, pytest marker, or skill evals). Confirm no skill evals exist under another name.",
+      "effort": {
+        "scope": "medium",
+        "friction": "medium",
+        "band": "1-2d",
+        "size": "L",
+        "why": "No evals for the 1 skill package; needs a new eval tool and CI job."
+      }
+    },
+    {
+      "id": "coverage-floor",
+      "number": 56,
+      "section": "Tight Loops",
+      "title": "Coverage floor",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Coverage floor"
+      },
+      "status": "Fail",
+      "evidence": "No coverage threshold and no coverage step in CI.",
+      "remediation": "Configure coverage with a minimum threshold (75% or more) and run it in CI.",
+      "method": "script",
+      "why": "A coverage floor enforced in CI keeps an agent's changes from landing without tests.",
+      "checked": "Inputs: tight-loops.apps[].coverage",
+      "found": "No coverage threshold and no coverage step in CI.",
+      "verdict_why": "Fail based on: No coverage threshold and no coverage step in CI.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Node test runner with 71 test files; add a c8/--experimental-test-coverage threshold and CI step."
+      }
+    },
+    {
+      "id": "ci-on-git-lifecycle",
+      "number": 57,
+      "section": "Tight Loops",
+      "title": "CI runs are tied to the git lifecycle",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "CI on every change, within budget"
+      },
+      "status": "Pass",
+      "evidence": "union_events: [\"pull_request\",\"push\",\"schedule\",\"manual\"]; providers: [\"github-actions\"].",
+      "remediation": null,
+      "method": "script",
+      "why": "CI on every pull request and merge means no agent change reaches the main line unchecked.",
+      "checked": "Inputs: guardrails.ci_workflows.detected, security_gates.ci_lifecycle.union_events, security_gates.ci_lifecycle.providers, security_gates.ci_lifecycle.has_push, security_gates.ci_lifecycle.has_pull_request, security_gates.ci_lifecycle.has_merge_group, security_gates.ci_lifecycle.workflows",
+      "found": "union_events: [\"pull_request\",\"push\",\"schedule\",\"manual\"]; providers: [\"github-actions\"].",
+      "verdict_why": "Pass based on: union_events: [\"pull_request\",\"push\",\"schedule\",\"manual\"]; providers: [\"github-actions\"]."
+    },
+    {
+      "id": "agents-read-ci",
+      "number": 58,
+      "section": "Tight Loops",
+      "title": "Agents can read CI status and logs",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "CI on every change, within budget"
+      },
+      "status": "Pass",
+      "evidence": "--online: `gh run list --limit 100 --status completed` listed a CI run.",
+      "remediation": null,
+      "method": "script",
+      "why": "An agent that can't read CI status and logs can't tell which test failed, so the feedback loop is broken.",
+      "checked": "Inputs: online.ci_read, ci_access.ci_mcp_servers, ci_access.read_commands, guardrails.ci_workflows.workflows[].provider",
+      "found": "--online: `gh run list --limit 100 --status completed` listed a CI run.",
+      "verdict_why": "Pass based on: --online: `gh run list --limit 100 --status completed` listed a CI run."
+    },
+    {
+      "id": "agents-trigger-ci",
+      "number": 59,
+      "section": "Tight Loops",
+      "title": "Agents can trigger CI runs",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "CI on every change, within budget"
+      },
+      "status": "Fail",
+      "evidence": "--online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMENT.md:108 \"P…",
+      "remediation": "Give the agent's identity push access (a branch push or PR starts CI), or configure the git host's MCP server.",
+      "method": "script",
+      "why": "An agent that can start a CI run can confirm its fix without waiting for a person to rerun the pipeline.",
+      "checked": "Inputs: online.push_access, security_gates.ci_lifecycle.union_events, ci_access.ci_mcp_servers, ci_access.trigger_commands, ci_access.push_ci_lines",
+      "found": "--online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMENT.md:108 \"P…",
+      "verdict_why": "Fail based on: --online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMENT.md:108 \"P…",
+      "effort": {
+        "scope": "low",
+        "friction": "high",
+        "band": "1-2d",
+        "size": "L",
+        "why": "Signed-in identity lacks push access; a repo permission/org decision."
+      }
+    },
+    {
+      "id": "fast-ci",
+      "number": 60,
+      "section": "Tight Loops",
+      "title": "CI feedback is fast (under 10 minutes)",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "CI on every change, within budget"
+      },
+      "status": "Pass",
+      "evidence": "--online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min).",
+      "remediation": null,
+      "method": "script",
+      "why": "By the time a slow CI run fails, the agent has moved on, and fixing the issue costs more tokens and time.",
+      "checked": "Inputs: online.ci_durations, security_gates.workflow_timeouts",
+      "found": "--online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min).",
+      "verdict_why": "Pass based on: --online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min)."
+    },
+    {
+      "id": "hands-on-run-path",
+      "number": 61,
+      "section": "Tight Loops",
+      "title": "Hands-on run path",
+      "arm": {
+        "phase": "tight-loops",
+        "criterion": "Hands-on run path"
+      },
+      "status": "Partial",
+      "evidence": "start docs/DEVELOPMENT.md:89 `node .github/scripts/supported-stack.mjs`; install docs/DEVELOPMENT.md:263; login isn't scored (only an app with auth needs one); no interaction step.",
+      "remediation": "Document the interaction step so an agent can exercise the running app.",
+      "method": "hybrid",
+      "why": "Written steps to install, start, log in and try one real interaction let an agent see its change working, not just its tests passing.",
+      "checked": "Inputs: tight-loops.apps[].run",
+      "found": "start docs/DEVELOPMENT.md:89 `node .github/scripts/supported-stack.mjs`; install docs/DEVELOPMENT.md:263; login isn't scored (only an app with auth needs one); no interaction step.",
+      "verdict_why": "Partial based on: start docs/DEVELOPMENT.md:89 `node .github/scripts/supported-stack.mjs`; install docs/DEVELOPMENT.md:263; login isn't scored (only an app with auth needs one); no interaction step.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Add one interaction step to docs/DEVELOPMENT.md:89 run path."
+      }
+    },
+    {
+      "id": "required-ci-checks",
+      "number": 62,
+      "section": "Safe Passage",
+      "title": "All CI checks are required before merge",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Protected main line"
+      },
+      "status": "Partial",
+      "evidence": "github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…",
+      "remediation": "Mark every pull-request CI job as a required status check on main: Install with Claude Code and Codex, ESLint and knip, Workflow lint and security, Dependency review.",
+      "method": "hybrid",
+      "why": "A check that can be bypassed at merge stops nothing, so every CI check must pass with no override culture.",
+      "checked": "Inputs: online.status, online.required_checks, security_gates.required_checks_signals.github_settings_yml, answers.required_checks",
+      "found": "github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…",
+      "verdict_why": "Partial based on: github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…",
+      "effort": {
+        "scope": "low",
+        "friction": "medium",
+        "band": "half-day",
+        "size": "M",
+        "why": "Only 3 of 7 PR jobs required in a ruleset; needs repo admin to edit it."
+      }
+    },
+    {
+      "id": "secrets-scanning",
+      "number": 63,
+      "section": "Safe Passage",
+      "title": "Secrets scanning is active",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Secrets never in code"
+      },
+      "status": "Pass",
+      "evidence": "No secrets scanner in CI or pre-commit; answers.secret_scanning: \"push-protection\" (config).",
+      "remediation": null,
+      "method": "script",
+      "why": "Agents reproduce hardcoded secrets like any pattern they learned from, so a scanner should block credentials before they are committed.",
+      "checked": "Inputs: security_gates.secrets_scanning.detected, security_gates.secrets_scanning.sources[].source, online.secret_scanning, answers.secret_scanning",
+      "found": "No secrets scanner in CI or pre-commit; answers.secret_scanning: \"push-protection\" (config).",
+      "verdict_why": "Pass based on: No secrets scanner in CI or pre-commit; answers.secret_scanning: \"push-protection\" (config)."
+    },
+    {
+      "id": "secrets-out-of-code",
+      "number": 64,
+      "section": "Safe Passage",
+      "title": "Secrets stay out of code",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Secrets never in code"
+      },
+      "status": "Partial",
+      "evidence": "No committed secret files or tokens; no secrets manager, encrypted secrets or CI secret refs.",
+      "remediation": "Keep secrets in a manager (SOPS, Vault, a cloud secret store) or CI secrets.",
+      "method": "script",
+      "why": "A secret in the repo is readable by every agent and tool that works in it, so secrets belong in a manager, encrypted store or CI secrets.",
+      "checked": "Inputs: safe-passage.secrets.committed_files, safe-passage.secrets.token_hits, safe-passage.secrets.tracked_env_files, safe-passage.secrets.env_ignored, safe-passage.secrets.managers, safe-passage.scan.truncated",
+      "found": "No committed secret files or tokens; no secrets manager, encrypted secrets or CI secret refs.",
+      "verdict_why": "Partial based on: No committed secret files or tokens; no secrets manager, encrypted secrets or CI secret refs.",
+      "effort": {
+        "scope": "low",
+        "friction": "medium",
+        "band": "half-day",
+        "size": "M",
+        "why": "No secrets manager or CI secret refs detected; needs a convention decision."
+      }
+    },
+    {
+      "id": "code-owners",
+      "number": 65,
+      "section": "Safe Passage",
+      "title": "Human code ownership is declared",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Clear ownership"
+      },
+      "status": "Fail",
+      "evidence": "code_review.ownership.file: null and no OWNERS files — no declared code owners.",
+      "remediation": "Add a CODEOWNERS file with a `*` default owner; if ownership is managed at the org level, override to Partial with that justification.",
+      "method": "script",
+      "why": "Every piece of code needs a human owner who can explain, modify and fix what an agent changed there.",
+      "checked": "Inputs: code_review.ownership.file, code_review.ownership.has_catch_all, code_review.ownership.coverage_percent, code_review.ownership.owners_files, code_review.ownership.unowned_sample, code_review.ownership.alternatives, code_review.ownership.invalid_lines",
+      "found": "code_review.ownership.file: null and no OWNERS files — no declared code owners.",
+      "verdict_why": "Fail based on: code_review.ownership.file: null and no OWNERS files — no declared code owners.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Add one .github/CODEOWNERS file with a default owner."
+      }
+    },
+    {
+      "id": "sca",
+      "number": 66,
+      "section": "Safe Passage",
+      "title": "SCA scans dependencies",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Dependency hygiene"
+      },
+      "status": "Pass",
+      "evidence": "sca.detected: true (dependency-review-action); dependency bot config: .github/dependabot.yml.",
+      "remediation": null,
+      "method": "script",
+      "why": "Agents pull in vulnerable dependencies as readily as safe ones, and SCA flags the ones with known vulnerabilities.",
+      "checked": "Inputs: security_gates.sca.detected, security_gates.sca.tools, security_gates.required_checks_signals.dependabot_config, security_gates.required_checks_signals.renovate_config",
+      "found": "sca.detected: true (dependency-review-action); dependency bot config: .github/dependabot.yml.",
+      "verdict_why": "Pass based on: sca.detected: true (dependency-review-action); dependency bot config: .github/dependabot.yml."
+    },
+    {
+      "id": "update-bot-waiting-period",
+      "number": 67,
+      "section": "Safe Passage",
+      "title": "Update bot with a waiting period",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Dependency hygiene"
+      },
+      "status": "Pass",
+      "evidence": ".github/dependabot.yml; shortest wait: node (7 days); waiting days: node 7, github-actions 7; grouping: true.",
+      "remediation": null,
+      "method": "script",
+      "why": "Most compromised releases are pulled within days, so an update bot that waits keeps agents and bots from installing one in the meantime.",
+      "checked": "Inputs: safe-passage.dependency_updates.bots, safe-passage.dependency_updates.ecosystems, safe-passage.dependency_updates.waiting_periods, safe-passage.dependency_updates.grouping, guardrails.ci_workflows.github_actions_workflow_count",
+      "found": ".github/dependabot.yml; shortest wait: node (7 days); waiting days: node 7, github-actions 7; grouping: true.",
+      "verdict_why": "Pass based on: .github/dependabot.yml; shortest wait: node (7 days); waiting days: node 7, github-actions 7; grouping: true."
+    },
+    {
+      "id": "sast",
+      "number": 68,
+      "section": "Safe Passage",
+      "title": "SAST runs in CI and blocks merges",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Security scanning in the pipeline"
+      },
+      "status": "Fail",
+      "evidence": "security_gates.sast.detected: false — no SAST tool in CI or pre-commit.",
+      "remediation": "Add a SAST scanner (e.g. CodeQL, Semgrep) to CI on pull_request and make it a required check.",
+      "method": "script",
+      "why": "Agents reproduce insecure patterns such as SQL injection from their training data, so SAST should block merges on critical findings.",
+      "checked": "Inputs: security_gates.sast.detected, security_gates.sast.sources[].runs_on_pr, security_gates.sast.sources[].non_blocking, security_gates.ci_lifecycle.workflows[].normalized_events",
+      "found": "security_gates.sast.detected: false — no SAST tool in CI or pre-commit.",
+      "verdict_why": "Fail based on: security_gates.sast.detected: false — no SAST tool in CI or pre-commit.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Add CodeQL workflow for JavaScript on pull_request, then require it."
+      }
+    },
+    {
+      "id": "dast",
+      "number": 69,
+      "section": "Safe Passage",
+      "title": "DAST runs against the app in CI",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Security scanning in the pipeline"
+      },
+      "status": "N/A",
+      "evidence": "No server framework in 2 project roots and no DAST tool in CI; libraries and CLIs have nothing to scan.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "Scanning the running app or API in CI catches vulnerabilities that only show at runtime, before the merge that would ship them.",
+      "checked": "Inputs: security_gates.dast.detected, security_gates.dast.sources[].runs_on_pr, security_gates.dast.sources[].non_blocking, safe-passage.dast_targets.apps, security_gates.ci_lifecycle.workflows[].normalized_events",
+      "found": "No server framework in 2 project roots and no DAST tool in CI; libraries and CLIs have nothing to scan.",
+      "verdict_why": "N/A based on: No server framework in 2 project roots and no DAST tool in CI; libraries and CLIs have nothing to scan."
+    },
+    {
+      "id": "dependency-audit",
+      "number": 70,
+      "section": "Safe Passage",
+      "title": "Dependency audit runs automatically",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Security scanning in the pipeline"
+      },
+      "status": "Partial",
+      "evidence": "dependency_audit.detected: false; sca.detected: true (dependency-review-action).",
+      "remediation": "Run the package manager's audit command (npm audit, pip-audit, cargo audit, govulncheck) in CI or pre-commit.",
+      "method": "script",
+      "why": "AI-generated code often introduces unfamiliar or fabricated dependencies, which an automatic dependency audit catches.",
+      "checked": "Inputs: security_gates.dependency_audit.detected, security_gates.dependency_audit.sources, security_gates.sca.detected, inventory.ecosystems.detected[].dep_audit_tools",
+      "found": "dependency_audit.detected: false; sca.detected: true (dependency-review-action).",
+      "verdict_why": "Partial based on: dependency_audit.detected: false; sca.detected: true (dependency-review-action).",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Add npm audit step to the existing CI; dependency-review-action already exists."
+      }
+    },
+    {
+      "id": "least-privilege-workflows",
+      "number": 71,
+      "section": "Safe Passage",
+      "title": "Least-privilege workflows",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Least-privilege automation"
+      },
+      "status": "Partial",
+      "evidence": "6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.",
+      "remediation": "Pin third-party actions to a full commit SHA.",
+      "method": "script",
+      "why": "An agent running in CI can do whatever the workflow token allows, so tokens start read-only and third-party actions are pinned to a SHA.",
+      "checked": "Inputs: safe-passage.workflows.files",
+      "found": "6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.",
+      "verdict_why": "Partial based on: 6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.",
+      "effort": {
+        "scope": "medium",
+        "friction": "low",
+        "band": "half-day",
+        "size": "M",
+        "why": "6 third-party actions to pin across the workflows under .github/workflows/; Dependabot is configured to keep them updated."
+      }
+    },
+    {
+      "id": "mcp-on-demand",
+      "number": 72,
+      "section": "Safe Passage",
+      "title": "MCP tools load on demand",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Agent sandbox boundaries"
+      },
+      "status": "Pass",
+      "evidence": "claude-code defers MCP tools; 0 of 0 server(s) load upfront; cursor defers MCP tools; 0 of 0 server(s) load upfront.",
+      "remediation": null,
+      "method": "script",
+      "why": "Tool definitions loaded into every prompt crowd out the task's context, so few MCP servers should load all their tools up front.",
+      "checked": "Inputs: answers.harnesses, mcp.settings_files, mcp.claude_settings, mcp.agent_configs[].mcp_servers, mcp.doc_setup_lines",
+      "found": "claude-code defers MCP tools; 0 of 0 server(s) load upfront; cursor defers MCP tools; 0 of 0 server(s) load upfront.",
+      "verdict_why": "Pass based on: claude-code defers MCP tools; 0 of 0 server(s) load upfront; cursor defers MCP tools; 0 of 0 server(s) load upfront."
+    },
+    {
+      "id": "mcp-scoped",
+      "number": 73,
+      "section": "Safe Passage",
+      "title": "MCP servers are scoped to the agent or task that uses them",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Agent sandbox boundaries"
+      },
+      "status": "N/A",
+      "evidence": "No MCP servers in the repo's settings or subagents for claude-code, cursor; servers the docs install are user-scoped.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "A code review agent doesn't need the browser automation MCP, and scoping servers to the agent or task that uses them limits both context and reach.",
+      "checked": "Inputs: answers.harnesses, mcp.settings_files[].mcp_servers[].tool_filters, mcp.claude_settings[].mcp_permission_rules.deny, mcp.agent_configs, mcp.tool_lists",
+      "found": "No MCP servers in the repo's settings or subagents for claude-code, cursor; servers the docs install are user-scoped.",
+      "verdict_why": "N/A based on: No MCP servers in the repo's settings or subagents for claude-code, cursor; servers the docs install are user-scoped."
+    },
+    {
+      "id": "agent-sandbox",
+      "number": 74,
+      "section": "Safe Passage",
+      "title": "Agent sandbox boundaries",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Agent sandbox boundaries"
+      },
+      "status": "Partial",
+      "evidence": "sandbox doc CONTRIBUTING.md:84, network doc docs/DEVELOPMENT.md:274; missing: claude-code sandbox (docs only)/network (docs only)/credentials, cursor sandbox (docs only)/network (docs only)/credentia…",
+      "remediation": "Back the documented sandbox and egress approach with config (a sandbox setting or devcontainer firewall); a doc line alone isn't a boundary.",
+      "method": "hybrid",
+      "why": "Instructions alone don't stop an agent, so a sandbox should limit its network egress and keep production credentials out of reach.",
+      "checked": "Inputs: safe-passage.sandbox.claude, safe-passage.sandbox.codex, safe-passage.sandbox.gemini, safe-passage.sandbox.devcontainer, safe-passage.sandbox.docs, safe-passage.sandbox.docker",
+      "found": "sandbox doc CONTRIBUTING.md:84, network doc docs/DEVELOPMENT.md:274; missing: claude-code sandbox (docs only)/network (docs only)/credentials, cursor sandbox (docs only)/network (docs only)/credentia…",
+      "verdict_why": "Partial based on: sandbox doc CONTRIBUTING.md:84, network doc docs/DEVELOPMENT.md:274; missing: claude-code sandbox (docs only)/network (docs only)/credentials, cursor sandbox (docs only)/network (docs only)/credentia…",
+      "effort": {
+        "scope": "medium",
+        "friction": "medium",
+        "band": "1-2d",
+        "size": "L",
+        "why": "Sandbox and network rules are docs-only for claude-code and cursor; need settings per harness."
+      }
+    },
+    {
+      "id": "sensitive-data-care",
+      "number": 75,
+      "section": "Safe Passage",
+      "title": "Sensitive data care",
+      "arm": {
+        "phase": "safe-passage",
+        "criterion": "Sensitive data care"
+      },
+      "status": "N/A",
+      "evidence": "No personal-data fields in schema or model files across 2 apps.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "An agent working on an app with personal or regulated data needs redacted logs, synthetic test data and written rules to follow.",
+      "checked": "Inputs: safe-passage.sensitive_data.app_count, safe-passage.sensitive_data.apps, safe-passage.sensitive_data.written_rules",
+      "found": "No personal-data fields in schema or model files across 2 apps.",
+      "verdict_why": "N/A based on: No personal-data fields in schema or model files across 2 apps."
+    },
+    {
+      "id": "planning-workflow",
+      "number": 76,
+      "section": "Handoff",
+      "title": "Planning workflow is written down",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Well-shaped tickets"
+      },
+      "status": "Pass",
+      "evidence": "Specs live in GitHub issues (answers.planning_workflow: \"github-issues\" (config)): look there read-only (`gh issue list`) for an issue that documents what to build, and cite it; none is a Partial.",
+      "remediation": "Write a spec that clearly documents what you want built before work starts, in an issue tracker such as GitHub issues or Jira, and say in AGENTS.md where specs live.",
+      "method": "hybrid",
+      "why": "Without a written plan an agent's output is only as good as the prompt, so the team writes specs and says where they live.",
+      "checked": "Inputs: answers.planning_workflow, specs.planning_mentions",
+      "found": "Specs live in GitHub issues (answers.planning_workflow: \"github-issues\" (config)): look there read-only (`gh issue list`) for an issue that documents what to build, and cite it; none is a Partial.",
+      "verdict_why": "Pass based on: Specs live in GitHub issues (answers.planning_workflow: \"github-issues\" (config)): look there read-only (`gh issue list`) for an issue that documents what to build, and cite it; none is a Partial."
+    },
+    {
+      "id": "no-committed-specs",
+      "number": 77,
+      "section": "Handoff",
+      "title": "Spec files are not committed to source control",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Well-shaped tickets"
+      },
+      "status": "Pass",
+      "evidence": "No spec files are committed.",
+      "remediation": null,
+      "method": "script",
+      "why": "Spec files merged with the code go stale once the work ships and mislead the next agent.",
+      "checked": "Inputs: specs.tracked_roots, specs.tracked_files, specs.tracked_count, specs.root",
+      "found": "No spec files are committed.",
+      "verdict_why": "Pass based on: No spec files are committed."
+    },
+    {
+      "id": "issue-acceptance-criteria",
+      "number": 78,
+      "section": "Handoff",
+      "title": "Issue templates ask for acceptance criteria",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Well-shaped tickets"
+      },
+      "status": "Pass",
+      "evidence": "2/2 issue templates ask for criteria, e.g. .github/ISSUE_TEMPLATE/bug_report.yml:29 \"Expected behavior\".",
+      "remediation": null,
+      "method": "script",
+      "why": "Acceptance criteria in the issue template tell an agent when a ticket is finished.",
+      "checked": "Inputs: answers.planning_workflow, handoff.issue_templates.templates, handoff.issue_templates.with_criteria",
+      "found": "2/2 issue templates ask for criteria, e.g. .github/ISSUE_TEMPLATE/bug_report.yml:29 \"Expected behavior\".",
+      "verdict_why": "Pass based on: 2/2 issue templates ask for criteria, e.g. .github/ISSUE_TEMPLATE/bug_report.yml:29 \"Expected behavior\"."
+    },
+    {
+      "id": "pr-template",
+      "number": 79,
+      "section": "Handoff",
+      "title": "PR template asks for summary, testing and risk",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Change description template"
+      },
+      "status": "Pass",
+      "evidence": "PR template sections: summary (.github/pull_request_template.md:15), testing (.github/pull_request_template.md:19), risk (.github/pull_request_template.md:24).",
+      "remediation": null,
+      "method": "script",
+      "why": "A PR template that asks what changed, how it was tested and what the risk is gives reviewers evidence for every agent change.",
+      "checked": "Inputs: code_review.pr_template.exists, code_review.pr_template.path, code_review.pr_template.sections",
+      "found": "PR template sections: summary (.github/pull_request_template.md:15), testing (.github/pull_request_template.md:19), risk (.github/pull_request_template.md:24).",
+      "verdict_why": "Pass based on: PR template sections: summary (.github/pull_request_template.md:15), testing (.github/pull_request_template.md:19), risk (.github/pull_request_template.md:24)."
+    },
+    {
+      "id": "pr-template-intent",
+      "number": 80,
+      "section": "Handoff",
+      "title": "PR template prompts for intent",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Change description template"
+      },
+      "status": "Pass",
+      "evidence": "Intent prompt: .github/pull_request_template.md:3 \"fact in Why, Summary, and Testing. -->\".",
+      "remediation": null,
+      "method": "script",
+      "why": "A PR that states its intent lets reviewers check whether the change solves the right problem, not just what it touched.",
+      "checked": "Inputs: code_review.pr_template.exists, code_review.pr_template.template_paths, code_review.pr_template.intent_prompts, code_review.pr_template.change_prompts",
+      "found": "Intent prompt: .github/pull_request_template.md:3 \"fact in Why, Summary, and Testing. -->\".",
+      "verdict_why": "Pass based on: Intent prompt: .github/pull_request_template.md:3 \"fact in Why, Summary, and Testing. -->\"."
+    },
+    {
+      "id": "ai-code-review",
+      "number": 81,
+      "section": "Handoff",
+      "title": "Automated AI code review is configured on PRs",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Consistent review gate"
+      },
+      "status": "Pass",
+      "evidence": "answers.ai_review: \"yes\" (config); no AI review config in the repo.",
+      "remediation": null,
+      "method": "script",
+      "why": "Agents raise the volume of change, and automated AI review on every PR helps review keep pace.",
+      "checked": "Inputs: answers.ai_review, code_review.ai_review_inferred.configured, code_review.ai_review_inferred.model_evidence",
+      "found": "answers.ai_review: \"yes\" (config); no AI review config in the repo.",
+      "verdict_why": "Pass based on: answers.ai_review: \"yes\" (config); no AI review config in the repo."
+    },
+    {
+      "id": "independent-ai-review",
+      "number": 82,
+      "section": "Handoff",
+      "title": "AI review uses a different model or fresh context",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Consistent review gate"
+      },
+      "status": "Pass",
+      "evidence": "answers.ai_review_model: \"different-model\" (config).",
+      "remediation": null,
+      "method": "script",
+      "why": "A different model, or at least a fresh context, reviews without the dev agent's reasoning biasing it and catches blind spots same-model review misses.",
+      "checked": "Inputs: answers.ai_review, answers.ai_review_model, code_review.ai_review_inferred.model_separation, code_review.ai_review_inferred.model_evidence",
+      "found": "answers.ai_review_model: \"different-model\" (config).",
+      "verdict_why": "Pass based on: answers.ai_review_model: \"different-model\" (config)."
+    },
+    {
+      "id": "multi-dimension-review",
+      "number": 83,
+      "section": "Handoff",
+      "title": "Reviews cover multiple dimensions",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Consistent review gate"
+      },
+      "status": "Fail",
+      "evidence": "review_dimensions: none in AGENTS.md.",
+      "remediation": "Add review instructions (e.g. CodeRabbit path_instructions) that name at least two angles: security, architecture, testability, conventions.",
+      "method": "hybrid",
+      "why": "A single \"review this PR\" pass misses whole classes of issues that separate security, architecture and testability passes catch.",
+      "checked": "Inputs: answers.ai_review, code_review.ai_review_inferred.configured, code_review.review_dimensions.dimensions, code_review.review_dimensions.hits, code_review.review_dimensions.sources_scanned",
+      "found": "review_dimensions: none in AGENTS.md.",
+      "verdict_why": "Fail based on: review_dimensions: none in AGENTS.md.",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "Add review dimensions to AGENTS.md; no review_dimensions found."
+      }
+    },
+    {
+      "id": "human-review",
+      "number": 84,
+      "section": "Handoff",
+      "title": "Human review stays in the loop",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Consistent review gate"
+      },
+      "status": "Partial",
+      "evidence": "github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.",
+      "remediation": "Require at least one approving human review on main, and say in AGENTS.md that AI review augments it.",
+      "method": "hybrid",
+      "why": "AI review catches patterns, but humans catch intent mismatches and business logic errors, so both are needed.",
+      "checked": "Inputs: online.status, online.reviews.approving_review_count, online.reviews.code_owner_reviews",
+      "found": "github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.",
+      "verdict_why": "Partial based on: github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.",
+      "effort": {
+        "scope": "low",
+        "friction": "medium",
+        "band": "half-day",
+        "size": "M",
+        "why": "Ruleset requires 0 approvals; needs admin change plus an AGENTS.md line."
+      }
+    },
+    {
+      "id": "structured-observability",
+      "number": 85,
+      "section": "Handoff",
+      "title": "Apps emit structured logs and traces or metrics",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Observable behavior"
+      },
+      "status": "N/A",
+      "evidence": "No server framework in 2 project roots; libraries and CLIs aren't scored.",
+      "remediation": null,
+      "method": "script",
+      "why": "Structured logs plus traces or metrics let an agent and the team confirm a change did what it claimed.",
+      "checked": "Inputs: handoff.observability.apps, handoff.observability.non_app_projects, handoff.observability.repo_health",
+      "found": "No server framework in 2 project roots; libraries and CLIs aren't scored.",
+      "verdict_why": "N/A based on: No server framework in 2 project roots; libraries and CLIs aren't scored."
+    },
+    {
+      "id": "reversible-releases",
+      "number": 86,
+      "section": "Handoff",
+      "title": "Releases are reversible",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Reversible releases"
+      },
+      "status": "N/A",
+      "evidence": "handoff.deployable.deployable: false — no deploy workflow, container image, Kubernetes, IaC, platform config or server framework.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "With more change coming from agents, feature flags, staged rollouts and a written rollback make a bad release cheap to undo.",
+      "checked": "Inputs: handoff.deployable, handoff.reversibility.feature_flags, handoff.reversibility.staged_rollout, handoff.reversibility.rollback_docs",
+      "found": "handoff.deployable.deployable: false — no deploy workflow, container image, Kubernetes, IaC, platform config or server framework.",
+      "verdict_why": "N/A based on: handoff.deployable.deployable: false — no deploy workflow, container image, Kubernetes, IaC, platform config or server framework."
+    },
+    {
+      "id": "pipeline-releases",
+      "number": 87,
+      "section": "Handoff",
+      "title": "Releases run from a pipeline with generated notes",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Pipeline-driven releases"
+      },
+      "status": "Pass",
+      "evidence": "release pipeline .github/workflows/release.yml (push-default); notes: gh-release-generate-notes (.github/workflows/release.yml).",
+      "remediation": null,
+      "method": "script",
+      "why": "Releases from a pipeline with generated notes keep agent contributions traceable, so the team can tell which change to roll back.",
+      "checked": "Inputs: handoff.release.pipelines, handoff.release.notes_tools, handoff.release.default_branch",
+      "found": "release pipeline .github/workflows/release.yml (push-default); notes: gh-release-generate-notes (.github/workflows/release.yml).",
+      "verdict_why": "Pass based on: release pipeline .github/workflows/release.yml (push-default); notes: gh-release-generate-notes (.github/workflows/release.yml)."
+    },
+    {
+      "id": "incident-playbooks",
+      "number": 88,
+      "section": "Handoff",
+      "title": "Incident playbooks and paging are defined",
+      "arm": {
+        "phase": "handoff",
+        "criterion": "Incident playbooks and paging"
+      },
+      "status": "N/A",
+      "evidence": "handoff.deployable.deployable: false — no deploy workflow, container image, Kubernetes, IaC, platform config or server framework.",
+      "remediation": null,
+      "method": "hybrid",
+      "why": "When something breaks, alerts that page someone and written procedures tell both people and agents what to do next.",
+      "checked": "Inputs: handoff.deployable, handoff.incident.alerts, handoff.incident.procedures",
+      "found": "handoff.deployable.deployable: false — no deploy workflow, container image, Kubernetes, IaC, platform config or server framework.",
+      "verdict_why": "N/A based on: handoff.deployable.deployable: false — no deploy workflow, container image, Kubernetes, IaC, platform config or server framework."
+    },
+    {
+      "id": "agents-in-history",
+      "number": 89,
+      "section": "Momentum",
+      "title": "Agents in the commit history",
+      "arm": {
+        "phase": "momentum",
+        "criterion": "Agents in the commit history"
+      },
+      "status": "Pass",
+      "evidence": "197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…",
+      "remediation": null,
+      "method": "script",
+      "why": "Marked agent commits arriving through normal pull requests show the repo is being worked by agents, not just ready for them.",
+      "checked": "Inputs: momentum.agent_commits, momentum.ci_agents[].agent, momentum.ci_agents[].path, git_history.shallow",
+      "found": "197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…",
+      "verdict_why": "Pass based on: 197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…"
+    },
+    {
+      "id": "self-checking-briefing",
+      "number": 90,
+      "section": "Momentum",
+      "title": "Self-checking briefing",
+      "arm": {
+        "phase": "momentum",
+        "criterion": "Self-checking briefing"
+      },
+      "status": "Pass",
+      "evidence": "Briefing checked by ai-repo-readiness-audit audit (ci .github/workflows/readiness.yml).",
+      "remediation": null,
+      "method": "script",
+      "why": "A briefing ages as the repo changes, so CI or a hook should check that its links and commands still work.",
+      "checked": "Inputs: agents_md.exists, claude_md.exists, momentum.briefing_checks",
+      "found": "Briefing checked by ai-repo-readiness-audit audit (ci .github/workflows/readiness.yml).",
+      "verdict_why": "Pass based on: Briefing checked by ai-repo-readiness-audit audit (ci .github/workflows/readiness.yml)."
+    },
+    {
+      "id": "loop-speed-tracked",
+      "number": 91,
+      "section": "Momentum",
+      "title": "Loop speed tracked",
+      "arm": {
+        "phase": "momentum",
+        "criterion": "Loop speed tracked"
+      },
+      "status": "Partial",
+      "evidence": "caching: CI cache key (.github/workflows/pr-checks.yml); timing: none; flaky handling: none.",
+      "remediation": "Publish test timing (e.g. dorny/test-reporter on JUnit XML) or add retries/quarantine for flaky tests.",
+      "method": "script",
+      "why": "Builds slow down and tests turn flaky under high change volume unless caching, test timing and flaky-test handling are tracked.",
+      "checked": "Inputs: momentum.loop_speed.caching, momentum.loop_speed.timing, momentum.loop_speed.flaky",
+      "found": "caching: CI cache key (.github/workflows/pr-checks.yml); timing: none; flaky handling: none.",
+      "verdict_why": "Partial based on: caching: CI cache key (.github/workflows/pr-checks.yml); timing: none; flaky handling: none.",
+      "effort": {
+        "scope": "medium",
+        "friction": "medium",
+        "band": "1-2d",
+        "size": "L",
+        "why": "No test timing or flaky handling; needs a reporter added to the pr-checks workflow."
+      }
+    },
+    {
+      "id": "code-health-watched",
+      "number": 92,
+      "section": "Momentum",
+      "title": "Code health watched",
+      "arm": {
+        "phase": "momentum",
+        "criterion": "Code health watched"
+      },
+      "status": "Pass",
+      "evidence": "2/2 apps cover 2+ areas on PRs; short: none; found eslint complexity, knip +1 more.",
+      "remediation": null,
+      "method": "script",
+      "why": "Code health slips under high change volume, so complexity, duplication and unused code are measured on every pull request.",
+      "checked": "Inputs: answers.code_health, momentum.code_health.apps, momentum.code_health.platforms, momentum.code_health.analyzers, online.hosted_checks",
+      "found": "2/2 apps cover 2+ areas on PRs; short: none; found eslint complexity, knip +1 more.",
+      "verdict_why": "Pass based on: 2/2 apps cover 2+ areas on PRs; short: none; found eslint complexity, knip +1 more."
+    },
+    {
+      "id": "test-overlap",
+      "number": 93,
+      "section": "Momentum",
+      "title": "A way to find test bloat",
+      "arm": {
+        "phase": "momentum",
+        "criterion": "Code health watched"
+      },
+      "status": "Fail",
+      "evidence": "71 test files, but no per-test coverage or mutation testing tool and no target for one.",
+      "remediation": "Add a target such as `make test-overlap` that runs per-test coverage or mutation testing (Stryker) and writes a report, and name it in AGENTS.md.",
+      "method": "script",
+      "why": "Agents add tests readily and rarely remove them, so a command that shows which tests exercise the same code lets people and agents prune the ones that add run time without adding confidence.",
+      "checked": "Inputs: momentum.test_overlap",
+      "found": "71 test files, but no per-test coverage or mutation testing tool and no target for one.",
+      "verdict_why": "Fail based on: 71 test files, but no per-test coverage or mutation testing tool and no target for one.",
+      "effort": {
+        "scope": "medium",
+        "friction": "medium",
+        "band": "1-2d",
+        "size": "L",
+        "why": "71 test files and no per-test coverage or mutation tool; needs new tooling and a target."
+      }
+    },
+    {
+      "id": "errors-become-work",
+      "number": 94,
+      "section": "Momentum",
+      "title": "Errors become work",
+      "arm": {
+        "phase": "momentum",
+        "criterion": "Errors become work"
+      },
+      "status": "N/A",
+      "evidence": "No app entry point (bin, start script, main, Dockerfile) in ., .github/plugin-clis; libraries don't run in production.",
+      "remediation": null,
+      "method": "script",
+      "why": "Production errors that turn into tickets automatically feed problems back as work an agent or a person can pick up.",
+      "checked": "Inputs: answers.error_tickets, momentum.error_tracking.apps, momentum.error_tracking.integrations",
+      "found": "No app entry point (bin, start script, main, Dockerfile) in ., .github/plugin-clis; libraries don't run in production.",
+      "verdict_why": "N/A based on: No app entry point (bin, start script, main, Dockerfile) in ., .github/plugin-clis; libraries don't run in production."
+    },
+    {
+      "id": "readiness-re-run",
+      "number": 95,
+      "section": "Momentum",
+      "title": "Readiness re-run regularly",
+      "arm": {
+        "phase": "momentum",
+        "criterion": "ARM on a cadence"
+      },
+      "status": "Pass",
+      "evidence": "Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions).",
+      "remediation": null,
+      "method": "script",
+      "why": "A single readiness score says nothing about direction, so the audit runs on a cadence and keeps its results.",
+      "checked": "Inputs: momentum.readiness_runs.runs, momentum.readiness_runs.results, git_history.shallow",
+      "found": "Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions).",
+      "verdict_why": "Pass based on: Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions)."
+    }
+  ]
+}
