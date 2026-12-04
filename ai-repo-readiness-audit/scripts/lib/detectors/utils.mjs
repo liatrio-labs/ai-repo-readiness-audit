@@ -729,80 +729,109 @@ function ciIncludeRefs(path, text, provider) {
 const liveLines = (text) =>
   text.split(/\r?\n/).filter((l) => !/^\s*(#|\/\/|$)/.test(l));
 
+const indentWidth = (l) => l.length - l.trimStart().length;
+const cleanYamlScalar = (v) =>
+  v
+    .replace(/\s+#.*$/, "")
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2");
+const usableWorkflowDir = (d) =>
+  d && d !== "." && !/\$\{\{|^\/|\s/.test(d) ? d.replace(/\/+$/, "") : null;
+
+function consumeBlockScalarLine(walk, line, i) {
+  if (walk.blockIndent === null) return false;
+  if (!line.trim() || indentWidth(line) > walk.blockIndent) {
+    if (walk.step?.blockRun) walk.step.runLines.push(i);
+    return true;
+  }
+  walk.blockIndent = null;
+  if (walk.step) walk.step.blockRun = false;
+  return false;
+}
+
+function popSiblingItems(stack, itemIndent) {
+  // A list may sit at its key's own indent (`steps:` then `- run:`), so
+  // only a sibling item at this indent is popped, not the parent key.
+  while (
+    stack.length &&
+    (stack.at(-1).indent > itemIndent ||
+      (stack.at(-1).indent === itemIndent && stack.at(-1).key === "[]"))
+  )
+    stack.pop();
+  stack.push({ indent: itemIndent, key: "[]" });
+}
+
+function enterKey(stack, m) {
+  const itemIndent = m[1].length;
+  const keyIndent = itemIndent + (m[2]?.length ?? 0);
+  if (m[2]) popSiblingItems(stack, itemIndent);
+  while (stack.length && stack.at(-1).indent >= keyIndent) stack.pop();
+  const path = stack.map((e) => e.key);
+  stack.push({ indent: keyIndent, key: m[3] });
+  return { path, keyIndent };
+}
+
+function recordStepKey(walk, { m, path, block, i }) {
+  const { stack } = walk;
+  const [key, value = ""] = [m[3], m[4] ?? ""];
+  const jobName = path[0] === "jobs" ? path[1] : null;
+  let { step } = walk;
+  if (m[2] || !step || step.job !== jobName || step.item !== stack.at(-2)) {
+    step = {
+      job: jobName,
+      item: stack.at(-2),
+      runLines: [],
+      dir: undefined,
+      blockRun: false,
+    };
+    walk.step = step;
+    walk.steps.push(step);
+  }
+  if (key === "working-directory")
+    step.dir = usableWorkflowDir(cleanYamlScalar(value));
+  if (key === "run") {
+    if (block) step.blockRun = true;
+    else step.runLines.push(i);
+  }
+}
+
+function recordKey(walk, m, i) {
+  const { path, keyIndent } = enterKey(walk.stack, m);
+  const [key, value = ""] = [m[3], m[4] ?? ""];
+  const block = /^[|>][+-]?\d?\s*(#.*)?$/.test(value);
+  if (block) walk.blockIndent = keyIndent;
+  const at = path.join(".");
+  if (key === "working-directory" && at === "defaults.run")
+    walk.wfDir = usableWorkflowDir(cleanYamlScalar(value));
+  else if (
+    key === "working-directory" &&
+    /^jobs\.[^.]+\.defaults\.run$/.test(at)
+  )
+    walk.jobDirs[path[1]] = usableWorkflowDir(cleanYamlScalar(value));
+  else if (/^(?:jobs\.[^.]+|runs)\.steps\.\[\]$/.test(at))
+    recordStepKey(walk, { m, path, block, i });
+}
+
+function walkWorkflowLine(walk, line, i) {
+  if (consumeBlockScalarLine(walk, line, i)) return;
+  if (!line.trim() || /^\s*#/.test(line)) return;
+  const m = line.match(/^(\s*)(-\s+)?([\w.-]+):(?:\s+(.*))?$/);
+  if (m) recordKey(walk, m, i);
+}
+
 function withWorkingDirs(text) {
   const lines = text.split(/\r?\n/);
-  const indentOf = (l) => l.length - l.trimStart().length;
-  const clean = (v) =>
-    v
-      .replace(/\s+#.*$/, "")
-      .trim()
-      .replace(/^(["'])(.*)\1$/, "$2");
-  const usable = (d) =>
-    d && d !== "." && !/\$\{\{|^\/|\s/.test(d) ? d.replace(/\/+$/, "") : null;
-  const stack = [];
-  let blockIndent = null;
-  let wfDir = null;
-  const jobDirs = {};
-  const steps = [];
-  let step = null;
-  lines.forEach((line, i) => {
-    if (blockIndent !== null) {
-      if (!line.trim() || indentOf(line) > blockIndent) {
-        if (step?.blockRun) step.runLines.push(i);
-        return;
-      }
-      blockIndent = null;
-      if (step) step.blockRun = false;
-    }
-    if (!line.trim() || /^\s*#/.test(line)) return;
-    const m = line.match(/^(\s*)(-\s+)?([\w.-]+):(?:\s+(.*))?$/);
-    if (!m) return;
-    const itemIndent = m[1].length;
-    const keyIndent = itemIndent + (m[2]?.length ?? 0);
-    if (m[2]) {
-      // A list may sit at its key's own indent (`steps:` then `- run:`), so
-      // only a sibling item at this indent is popped, not the parent key.
-      while (
-        stack.length &&
-        (stack.at(-1).indent > itemIndent ||
-          (stack.at(-1).indent === itemIndent && stack.at(-1).key === "[]"))
-      )
-        stack.pop();
-      stack.push({ indent: itemIndent, key: "[]" });
-    }
-    while (stack.length && stack.at(-1).indent >= keyIndent) stack.pop();
-    const path = stack.map((e) => e.key);
-    const [key, value = ""] = [m[3], m[4] ?? ""];
-    stack.push({ indent: keyIndent, key });
-    const block = /^[|>][+-]?\d?\s*(#.*)?$/.test(value);
-    if (block) blockIndent = keyIndent;
-    const at = path.join(".");
-    if (key === "working-directory" && at === "defaults.run")
-      wfDir = usable(clean(value));
-    else if (
-      key === "working-directory" &&
-      /^jobs\.[^.]+\.defaults\.run$/.test(at)
-    )
-      jobDirs[path[1]] = usable(clean(value));
-    else if (/^(?:jobs\.[^.]+|runs)\.steps\.\[\]$/.test(at)) {
-      const jobName = path[0] === "jobs" ? path[1] : null;
-      if (m[2] || !step || step.job !== jobName || step.item !== stack.at(-2)) {
-        step = {
-          job: jobName,
-          item: stack.at(-2),
-          runLines: [],
-          dir: undefined,
-          blockRun: false,
-        };
-        steps.push(step);
-      }
-      if (key === "working-directory") step.dir = usable(clean(value));
-      if (key === "run") {
-        if (block) step.blockRun = true;
-        else step.runLines.push(i);
-      }
-    }
-  });
+  const walk = {
+    stack: [],
+    blockIndent: null,
+    wfDir: null,
+    jobDirs: {},
+    steps: [],
+    step: null,
+  };
+  lines.forEach((line, i) => walkWorkflowLine(walk, line, i));
+  const { steps, jobDirs, wfDir } = walk;
+  const clean = cleanYamlScalar;
   for (const st of steps) {
     const dir =
       st.dir !== undefined
