@@ -140,6 +140,68 @@ function buildScopeMeta(scopeItems) {
   });
 }
 
+
+function buildConfigPanelState(findings, checks, notEvaluated) {
+  const configBlock =
+    findings.config && typeof findings.config === "object"
+      ? findings.config
+      : {};
+  const configPath = configBlock.path || ".ai-readiness.jsonc";
+  const rowById = new Map([...notEvaluated, ...checks].map((c) => [c.id, c]));
+  const skipIds = [
+    ...new Set([
+      ...(configBlock.skips_applied ?? []),
+      ...[...checks, ...notEvaluated].filter(isSkipped).map((c) => c.id),
+    ]),
+  ].sort(byOrder);
+  const configAnswers = Object.entries(
+    configBlock.answers_applied ?? {},
+  ).filter(([, v]) => v != null);
+  const configPaths = Object.entries(configBlock.paths_applied ?? {}).filter(
+    ([, e]) => e && (e.paths?.length || e.replace),
+  );
+  const configWarnings = (configBlock.warnings ?? []).filter(Boolean);
+  const discrepancies = (
+    Array.isArray(configBlock.answer_discrepancies)
+      ? configBlock.answer_discrepancies
+      : []
+  ).filter((d) => d && typeof d === "object" && d.key);
+  const configApplied =
+    configAnswers.length + configPaths.length + skipIds.length > 0;
+  const hasConfigPanel =
+    configApplied || configWarnings.length > 0 || discrepancies.length > 0;
+  return {
+    configBlock,
+    configPath,
+    rowById,
+    skipIds,
+    configAnswers,
+    configPaths,
+    configWarnings,
+    discrepancies,
+    configApplied,
+    hasConfigPanel,
+  };
+}
+
+function answerText(k, v) {
+  return Array.isArray(v)
+    ? v.join(", ")
+    : k === "monorepo" && v === "no"
+      ? "No"
+      : String(v);
+}
+
+function valueText(v) {
+  return v == null || v === ""
+    ? "nothing"
+    : Array.isArray(v)
+      ? v.join(", ") || "nothing"
+      : typeof v === "object"
+        ? JSON.stringify(v)
+        : String(v);
+}
+
 export function buildHtml(findings, { warn = () => {} } = {}) {
   findings = normalizeFindings(findings);
 
@@ -330,36 +392,18 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
 
   // ── applied config ────────────────────────────────────────────────────────────
 
-  // The optional `config` block ({ path, found, answers_applied, paths_applied,
-  // skips_applied, warnings, answer_discrepancies? }) plus any check carrying `skip`.
-  const configBlock =
-    findings.config && typeof findings.config === "object"
-      ? findings.config
-      : {};
-  const configPath = configBlock.path || ".ai-readiness.jsonc";
-  const rowById = new Map([...notEvaluated, ...checks].map((c) => [c.id, c]));
-  const skipIds = [
-    ...new Set([
-      ...(configBlock.skips_applied ?? []),
-      ...[...checks, ...notEvaluated].filter(isSkipped).map((c) => c.id),
-    ]),
-  ].sort(byOrder);
-  const configAnswers = Object.entries(
-    configBlock.answers_applied ?? {},
-  ).filter(([, v]) => v != null);
-  const configPaths = Object.entries(configBlock.paths_applied ?? {}).filter(
-    ([, e]) => e && (e.paths?.length || e.replace),
-  );
-  const configWarnings = (configBlock.warnings ?? []).filter(Boolean);
-  const discrepancies = (
-    Array.isArray(configBlock.answer_discrepancies)
-      ? configBlock.answer_discrepancies
-      : []
-  ).filter((d) => d && typeof d === "object" && d.key);
-  const configApplied =
-    configAnswers.length + configPaths.length + skipIds.length > 0;
-  const hasConfigPanel =
-    configApplied || configWarnings.length > 0 || discrepancies.length > 0;
+  const {
+    configBlock,
+    configPath,
+    rowById,
+    skipIds,
+    configAnswers,
+    configPaths,
+    configWarnings,
+    discrepancies,
+    configApplied,
+    hasConfigPanel,
+  } = buildConfigPanelState(findings, checks, notEvaluated);
 
   const ANSWER_LABEL = {
     harnesses: "Harnesses",
@@ -367,7 +411,6 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
     ai_review: "AI review",
     ai_review_model: "AI review model",
     planning_workflow: "Planning workflow",
-    // Audits from before Check planning-workflow became the planning check carry the SDD answers.
     sdd: "SDD",
     sdd_specs: "SDD specs",
     sdd_lifecycle: "SDD lifecycle",
@@ -376,20 +419,6 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
     required_checks: "Required checks",
     secret_scanning: "Secret scanning",
   };
-  const answerText = (k, v) =>
-    Array.isArray(v)
-      ? v.join(", ")
-      : k === "monorepo" && v === "no"
-        ? "No"
-        : String(v);
-  const valueText = (v) =>
-    v == null || v === ""
-      ? "nothing"
-      : Array.isArray(v)
-        ? v.join(", ") || "nothing"
-        : typeof v === "object"
-          ? JSON.stringify(v)
-          : String(v);
   const skipTitle = `Set aside in ${configPath}: the verdict is kept but left out of the scores`;
   // "⊘ Skipped · <reason>", set in the check's title line.
   const skipChip = (c) =>
