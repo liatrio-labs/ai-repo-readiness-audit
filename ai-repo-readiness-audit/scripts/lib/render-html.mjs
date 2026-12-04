@@ -202,6 +202,24 @@ function valueText(v) {
         : String(v);
 }
 
+
+function buildHeaderMeta(findings, deterministic) {
+  const generatedAt = findings.generated_at
+    ? new Date(findings.generated_at).toLocaleString(undefined, {
+        dateStyle: "long",
+        timeStyle: "short",
+      })
+    : "unknown";
+  const skillVersion =
+    typeof findings.skill_version === "string" && findings.skill_version
+      ? `v${findings.skill_version}`
+      : null;
+  const harnesses =
+    (findings.target_harnesses ?? []).join(", ") ||
+    (deterministic ? "not passed" : "—");
+  return { generatedAt, skillVersion, harnesses };
+}
+
 export function buildHtml(findings, { warn = () => {} } = {}) {
   findings = normalizeFindings(findings);
 
@@ -359,22 +377,10 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
       ? applied
       : `<${tag} class="v-skips">${applied}</${tag}><${tag} class="v-all">${all}</${tag}>`;
 
-  const generatedAt = findings.generated_at
-    ? new Date(findings.generated_at).toLocaleString(undefined, {
-        dateStyle: "long",
-        timeStyle: "short",
-      })
-    : "unknown";
-  // The skill's semantic version (metadata.version in SKILL.md), so two reports
-  // show which release scored each. Older reports have none and show no row.
-  const skillVersion =
-    typeof findings.skill_version === "string" && findings.skill_version
-      ? `v${findings.skill_version}`
-      : null;
-
-  const harnesses =
-    (findings.target_harnesses ?? []).join(", ") ||
-    (deterministic ? "not passed" : "—");
+  const { generatedAt, skillVersion, harnesses } = buildHeaderMeta(
+    findings,
+    deterministic,
+  );
 
   // Run metadata (audit schema 2+): which model scored the report, how long it
   // took and which engine wrote it, so two reports can be compared. Older
