@@ -73,6 +73,7 @@ jobs:
           anthropic_workspace_id: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: >-
+            --permission-mode default
             --model claude-sonnet-5-5
             --max-turns 100
             --allowedTools "Read,Glob,Grep,Write(.ai-readiness/**),Edit(.ai-readiness/**),Write(docs/ai-native-audit.*),Edit(docs/ai-native-audit.*),Bash(node ai-repo-readiness-audit/scripts/audit.mjs:*),Bash(node ai-repo-readiness-audit/scripts/worklist.mjs:*),Bash(node ai-repo-readiness-audit/scripts/docs-judge-input.mjs:*),Bash(node ai-repo-readiness-audit/scripts/write-audit.mjs:*),Bash(node ai-repo-readiness-audit/scripts/render-report.mjs:*),Bash(node ai-repo-readiness-audit/scripts/apply-effort.mjs:*),Bash(node ai-repo-readiness-audit/scripts/summary.mjs:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git status:*),Bash(git remote:*),Bash(gh issue list:*),Bash(mkdir:*),Bash(ls:*)"
