@@ -42,7 +42,7 @@ Flow: config (`.ai-readiness.jsonc`) → facts (`audit.mjs` calls `scripts/lib/h
 
 ### Readiness audit refresh
 
-`.github/workflows/readiness.yml` runs this skill on the repo itself with the agent, on changes to `ai-repo-readiness-audit/**`, weekly and on demand, and opens a PR from the bot branch `chore/audit-refresh` with the refreshed `docs/ai-native-audit.{json,html}`. It is report-only. Setup, auth, guardrails and the Octo STS policy (`.github/chainguard/readiness.sts.yaml`) are in `docs/DEVELOPMENT.md`, "Readiness audit refresh".
+`.github/workflows/readiness.yml` runs this skill on the repo itself with the agent, weekly and on demand, and opens a PR from the bot branch `chore/audit-refresh` with the refreshed `docs/ai-native-audit.{json,html}`. It is report-only. Setup, auth, guardrails and the Octo STS policy (`.github/chainguard/readiness.sts.yaml`) are in `docs/DEVELOPMENT.md`, "Readiness audit refresh".
 
 ### Audit output schema
 

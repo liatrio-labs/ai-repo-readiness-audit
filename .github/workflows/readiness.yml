@@ -4,9 +4,6 @@ name: Readiness Audit
 # See docs/DEVELOPMENT.md, "Readiness audit refresh".
 
 on:
-  push:
-    branches: [main]
-    paths: ['ai-repo-readiness-audit/**']
   schedule:
     - cron: '0 22 * * 0'
   workflow_dispatch:
@@ -15,27 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  dispatch:
-    name: Start the audit for a push
-    # claude-code-action rejects push events, so a push dispatches the audit.
-    # Skip the release bump, which edits ai-repo-readiness-audit/SKILL.md.
-    if: >-
-      github.event_name == 'push'
-      && github.actor != 'octo-sts[bot]'
-      && !startsWith(github.event.head_commit.message, 'chore(release)')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch Readiness Audit on main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run readiness.yml --repo "$GITHUB_REPOSITORY" --ref main
-
   audit:
     name: Audit with Claude and open a PR
-    if: github.event_name != 'push'
     concurrency:
       group: readiness
       cancel-in-progress: false
