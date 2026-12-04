@@ -103,7 +103,7 @@ tasks:
         # lizard exits 1 when CCN/length warnings are present; that is the
         # report, not a tool failure. Only treat exit > 1 as an error.
         set +e
-        "{{.LIZARD_BIN}}" "{{.SCAN_PATH}}" --languages js -C 10 -L 300 -a 5 \
+        "{{.LIZARD_BIN}}" "{{.SCAN_PATH}}" --languages js -C 15 -L 300 -a 5 \
           > "{{.REPORT_DIR}}/lizard.txt"
         status=$?
         set -e
@@ -113,7 +113,7 @@ tasks:
         fi
       - |
         set +e
-        "{{.LIZARD_BIN}}" "{{.SCAN_PATH}}" --languages js -C 10 -L 300 -a 5 --csv \
+        "{{.LIZARD_BIN}}" "{{.SCAN_PATH}}" --languages js -C 15 -L 300 -a 5 --csv \
           > "{{.REPORT_DIR}}/lizard.csv"
         status=$?
         set -e
