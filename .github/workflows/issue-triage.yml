@@ -17,6 +17,12 @@ jobs:
   triage:
     name: Triage issue with Claude
     runs-on: ubuntu-latest
+    if: >-
+      !contains(github.event.issue.labels.*.name, 'triage:ready')
+      && (
+        contains(github.event.issue.labels.*.name, 'needs-triage')
+        || contains(github.event.issue.labels.*.name, 'triage:needs-info')
+      )
     steps:
       - name: Gate check
         id: gate
@@ -36,21 +42,9 @@ jobs:
 
           HAS_BUG=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "bug")] | length > 0')
           HAS_ENH=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "enhancement")] | length > 0')
-          HAS_NT=$(echo "$LABELS_JSON"  | jq -r '[.[] | select(.name == "needs-triage")] | length > 0')
-          HAS_READY=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "triage:ready")] | length > 0')
           HAS_NI=$(echo "$LABELS_JSON"    | jq -r '[.[] | select(.name == "triage:needs-info")] | length > 0')
           HAS_ANY_TRIAGE=$(echo "$LABELS_JSON" | jq -r \
             '[.[] | select(.name | startswith("triage:"))] | length > 0')
-
-          if [ "$HAS_NT" != "true" ] && [ "$HAS_NI" != "true" ]; then
-            echo "No needs-triage / triage:needs-info — skipping."
-            skip
-          fi
-
-          if [ "$HAS_READY" == "true" ]; then
-            echo "Issue has triage:ready — skipping."
-            skip
-          fi
 
           if [ "$HAS_ANY_TRIAGE" == "true" ] && [ "$HAS_NI" != "true" ]; then
             echo "Issue has an unrecognised triage:* label — skipping."
