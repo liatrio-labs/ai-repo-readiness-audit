@@ -125,6 +125,105 @@ function persistConfigSkip(findings, id, reason, jsonPath) {
   }
 }
 
+function findCheckNumber(findings, id) {
+  const check = (findings.checks ?? findings.findings ?? []).find(
+    (c) => c && c.id === id,
+  );
+  return check?.number ?? null;
+}
+
+async function handleSkipCreate(req, res, jsonPath) {
+  const raw = await readBody(req);
+  let body;
+  try {
+    body = JSON.parse(raw || "{}");
+  } catch {
+    sendJson(res, 400, { error: "Invalid JSON body" });
+    return;
+  }
+  const findings = readJson(jsonPath);
+  const result = applySkip(findings, body.id, body.reason);
+  if (!result.ok) {
+    sendJson(res, result.status, { error: result.error });
+    return;
+  }
+  const id = String(body.id).trim();
+  const configSave = persistConfigSkip(findings, id, result.reason, jsonPath);
+  if (!configPersistOk(configSave)) {
+    sendJson(res, 500, {
+      error:
+        configSave.error ||
+        `Could not persist skip to config (${configSave.status})`,
+      config: configSave,
+    });
+    return;
+  }
+  writeJsonAtomic(jsonPath, findings);
+  writeHtml(jsonPath, findings);
+  sendJson(res, 200, {
+    ok: true,
+    id,
+    reason: result.reason,
+    number: findCheckNumber(findings, id),
+    config: configSave,
+  });
+}
+
+function handleSkipClear(res, id, jsonPath) {
+  const findings = readJson(jsonPath);
+  const result = clearSkip(findings, id);
+  if (!result.ok) {
+    sendJson(res, result.status, { error: result.error });
+    return;
+  }
+  const configSave = persistConfigSkip(findings, id, null, jsonPath);
+  if (!configPersistOk(configSave)) {
+    sendJson(res, 500, {
+      error:
+        configSave.error ||
+        `Could not clear skip in config (${configSave.status})`,
+      config: configSave,
+    });
+    return;
+  }
+  writeJsonAtomic(jsonPath, findings);
+  writeHtml(jsonPath, findings);
+  sendJson(res, 200, {
+    ok: true,
+    id,
+    number: findCheckNumber(findings, id),
+    config: configSave,
+  });
+}
+
+async function routeRequest(req, res, jsonPath) {
+  const { pathname } = new URL(req.url || "/", "http://127.0.0.1");
+  const method = req.method || "GET";
+
+  if (method === "GET" && pathname === "/api/capabilities") {
+    sendJson(res, 200, { skips: true });
+    return;
+  }
+
+  if (method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+    sendHtml(res, buildHtml(readJson(jsonPath)));
+    return;
+  }
+
+  if (method === "POST" && pathname === "/api/skips") {
+    await handleSkipCreate(req, res, jsonPath);
+    return;
+  }
+
+  const clearMatch = pathname.match(/^\/api\/skips\/([^/]+)$/);
+  if (method === "DELETE" && clearMatch) {
+    handleSkipClear(res, decodeURIComponent(clearMatch[1]), jsonPath);
+    return;
+  }
+
+  sendJson(res, 404, { error: "Not found" });
+}
+
 /**
  * @param {{ jsonPath: string, port?: number }} opts
  * @returns {Promise<{ server: import("node:http").Server, port: number, url: string }>}
@@ -136,104 +235,7 @@ export function startReportServer({ jsonPath, port = DEFAULT_PORT }) {
 
   const handler = async (req, res) => {
     try {
-      const url = new URL(req.url || "/", "http://127.0.0.1");
-      const { pathname } = url;
-      const method = req.method || "GET";
-
-      if (method === "GET" && pathname === "/api/capabilities") {
-        sendJson(res, 200, { skips: true });
-        return;
-      }
-
-      if (
-        method === "GET" &&
-        (pathname === "/" || pathname === "/index.html")
-      ) {
-        const findings = readJson(jsonPath);
-        sendHtml(res, buildHtml(findings));
-        return;
-      }
-
-      if (method === "POST" && pathname === "/api/skips") {
-        const raw = await readBody(req);
-        let body;
-        try {
-          body = JSON.parse(raw || "{}");
-        } catch {
-          sendJson(res, 400, { error: "Invalid JSON body" });
-          return;
-        }
-        const findings = readJson(jsonPath);
-        const result = applySkip(findings, body.id, body.reason);
-        if (!result.ok) {
-          sendJson(res, result.status, { error: result.error });
-          return;
-        }
-        const id = String(body.id).trim();
-        const configSave = persistConfigSkip(
-          findings,
-          id,
-          result.reason,
-          jsonPath,
-        );
-        if (!configPersistOk(configSave)) {
-          sendJson(res, 500, {
-            error:
-              configSave.error ||
-              `Could not persist skip to config (${configSave.status})`,
-            config: configSave,
-          });
-          return;
-        }
-        writeJsonAtomic(jsonPath, findings);
-        writeHtml(jsonPath, findings);
-        const check = (findings.checks ?? findings.findings ?? []).find(
-          (c) => c && c.id === id,
-        );
-        sendJson(res, 200, {
-          ok: true,
-          id,
-          reason: result.reason,
-          number: check?.number ?? null,
-          config: configSave,
-        });
-        return;
-      }
-
-      const clearMatch = pathname.match(/^\/api\/skips\/([^/]+)$/);
-      if (method === "DELETE" && clearMatch) {
-        const id = decodeURIComponent(clearMatch[1]);
-        const findings = readJson(jsonPath);
-        const result = clearSkip(findings, id);
-        if (!result.ok) {
-          sendJson(res, result.status, { error: result.error });
-          return;
-        }
-        const configSave = persistConfigSkip(findings, id, null, jsonPath);
-        if (!configPersistOk(configSave)) {
-          sendJson(res, 500, {
-            error:
-              configSave.error ||
-              `Could not clear skip in config (${configSave.status})`,
-            config: configSave,
-          });
-          return;
-        }
-        writeJsonAtomic(jsonPath, findings);
-        writeHtml(jsonPath, findings);
-        const check = (findings.checks ?? findings.findings ?? []).find(
-          (c) => c && c.id === id,
-        );
-        sendJson(res, 200, {
-          ok: true,
-          id,
-          number: check?.number ?? null,
-          config: configSave,
-        });
-        return;
-      }
-
-      sendJson(res, 404, { error: "Not found" });
+      await routeRequest(req, res, jsonPath);
     } catch (e) {
       const status =
         e && typeof e.status === "number" && e.status >= 400 ? e.status : 500;
