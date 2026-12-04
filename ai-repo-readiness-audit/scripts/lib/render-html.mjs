@@ -24,8 +24,8 @@ import {
  * @param {{ warn?: (msg: string) => void }} [opts]
  * @returns {string} HTML document
  */
-export function buildHtml(findings, { warn = () => {} } = {}) {
-  // Normalize alternate schema shapes agents sometimes emit (e.g. {meta, findings})
+
+function normalizeFindings(findings) {
   if (!findings.checks && Array.isArray(findings.findings)) {
     findings.checks = findings.findings;
     const m = findings.meta ?? {};
@@ -33,6 +33,58 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
     findings.target_harnesses = findings.target_harnesses ?? m.harnesses ?? [];
     findings.scope = findings.scope ?? [];
   }
+  return findings;
+}
+
+function buildNotEvaluatedRows(findings, notEvalLabel) {
+  return (findings.not_evaluated ?? findings.skipped ?? []).map((s) =>
+    enrichCheck({
+      ...s,
+      status: notEvalLabel,
+      evidence: s.candidate
+        ? `${s.note} Unconfirmed candidate: ${s.candidate.status}. ${s.candidate.evidence}`
+        : s.note,
+      remediation: null,
+    }),
+  );
+}
+
+function groupCheckRows(checks, notEvaluated) {
+  const rowsById = new Map();
+  const unmapped = [];
+  for (const c of [...checks, ...notEvaluated]) {
+    if (!isCheck(c.id)) {
+      unmapped.push(c);
+      continue;
+    }
+    if (!rowsById.has(c.id)) rowsById.set(c.id, []);
+    rowsById.get(c.id).push(c);
+  }
+  return { rowsById, unmapped };
+}
+
+function buildPhasesModel(rowsById) {
+  return ARM_PHASES.map((p, i) => {
+    const criteria = p.criteria
+      .map((cr) => ({
+        name: cr.name,
+        list: cr.checks.flatMap((id) => rowsById.get(id) ?? []),
+      }))
+      .filter((cr) => cr.list.length);
+    const list = criteria.flatMap((cr) => cr.list);
+    return {
+      ...p,
+      num: i + 1,
+      criteria,
+      criteriaTotal: p.criteria.length,
+      t: tally(list),
+      tAll: tally(list, false),
+    };
+  });
+}
+
+export function buildHtml(findings, { warn = () => {} } = {}) {
+  findings = normalizeFindings(findings);
 
   // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -167,19 +219,7 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
   const summary = findings.summary ?? {};
   const deterministic = findings.mode === "deterministic";
 
-  // not_evaluated[] entries (deterministic mode; `skipped[]` before schema 3)
-  // join the criterion lists as greyed rows.
-  const notEvaluated = (findings.not_evaluated ?? findings.skipped ?? []).map(
-    (s) =>
-      enrichCheck({
-        ...s,
-        status: NOT_EVAL.label,
-        evidence: s.candidate
-          ? `${s.note} Unconfirmed candidate: ${s.candidate.status}. ${s.candidate.evidence}`
-          : s.note,
-        remediation: null,
-      }),
-  );
+  const notEvaluated = buildNotEvaluatedRows(findings, NOT_EVAL.label);
 
   // Headline counts come from checks[] so the report can't contradict itself.
   // Two views when the config skipped evaluated checks: skips applied (skipped
@@ -263,39 +303,10 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
     };
   });
 
-  // Group by ARM criterion, as checks.json lists them; each check sits under
-  // one criterion, so phase counts add up to the total. Rows whose ID isn't a
-  // check go to "Unmapped".
-  const rowsById = new Map();
-  const unmapped = [];
-  for (const c of [...checks, ...notEvaluated]) {
-    if (!isCheck(c.id)) {
-      unmapped.push(c);
-      continue;
-    }
-    if (!rowsById.has(c.id)) rowsById.set(c.id, []);
-    rowsById.get(c.id).push(c);
-  }
+  const { rowsById, unmapped } = groupCheckRows(checks, notEvaluated);
   const byNumber = (a, b) => Number(a.number) - Number(b.number);
 
-  // criteria: the phase's criteria with rows, each { name, list }; criteriaTotal counts them all.
-  const phases = ARM_PHASES.map((p, i) => {
-    const criteria = p.criteria
-      .map((cr) => ({
-        name: cr.name,
-        list: cr.checks.flatMap((id) => rowsById.get(id) ?? []),
-      }))
-      .filter((cr) => cr.list.length);
-    const list = criteria.flatMap((cr) => cr.list);
-    return {
-      ...p,
-      num: i + 1,
-      criteria,
-      criteriaTotal: p.criteria.length,
-      t: tally(list),
-      tAll: tally(list, false),
-    };
-  });
+  const phases = buildPhasesModel(rowsById);
 
   // ── applied config ────────────────────────────────────────────────────────────
 
