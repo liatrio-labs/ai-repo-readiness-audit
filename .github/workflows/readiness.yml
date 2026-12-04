@@ -48,13 +48,13 @@ jobs:
     env:
       BRANCH: chore/audit-refresh
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           ref: main
           fetch-depth: 0 # history checks need more than a shallow clone
           persist-credentials: false
 
-      - uses: actions/setup-node@v6.5.0
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: '22'
 
@@ -63,7 +63,7 @@ jobs:
 
       - name: Audit with Claude
         id: claude_audit
-        uses: anthropics/claude-code-action@v1.0.271
+        uses: anthropics/claude-code-action@v1.0.290
         env:
           AI_READINESS_UNATTENDED: '1'
         with:
