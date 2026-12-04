@@ -554,122 +554,73 @@ export function gitHookDirs(entry) {
   }));
 }
 
-export function detectPreCommit({ hooks } = {}) {
+function configFileFrameworks(paths, name, splitFn) {
   const frameworks = [];
-
-  for (const p of [".pre-commit-config.yaml", ".pre-commit-config.yml"]) {
-    if (isFile(p)) {
-      const content = readSafe(p) ?? "";
-      frameworks.push({
-        name: "pre-commit",
-        config_path: toPosix(p),
-        raw_excerpt_length: content.length,
-        ...classifyHook(splitPreCommitConfig(content)),
-      });
-    }
-  }
-
-  for (const p of [
-    "lefthook.yml",
-    "lefthook.yaml",
-    ".lefthook.yml",
-    ".lefthook.yaml",
-    ".config/lefthook.yml",
-    ".config/lefthook.yaml",
-  ]) {
-    if (isFile(p)) {
-      const content = readSafe(p) ?? "";
-      frameworks.push({
-        name: "lefthook",
-        config_path: toPosix(p),
-        raw_excerpt_length: content.length,
-        ...classifyHook(splitLefthook(content)),
-      });
-    }
-  }
-
-  if (isDir(".husky")) {
-    let files = [];
-    try {
-      files = listDir(".husky")
-        .filter((name) => !name.startsWith("_"))
-        .map((name) => `.husky/${name}`)
-        .filter(isFile);
-    } catch {
-      /* ignore */
-    }
-    const split = splitHookFiles(files);
+  for (const p of paths) {
+    if (!isFile(p)) continue;
+    const content = readSafe(p) ?? "";
     frameworks.push({
+      name,
+      config_path: toPosix(p),
+      raw_excerpt_length: content.length,
+      ...classifyHook(splitFn(content)),
+    });
+  }
+  return frameworks;
+}
+
+function huskyFrameworks() {
+  if (!isDir(".husky")) return [];
+  let files = [];
+  try {
+    files = listDir(".husky")
+      .filter((name) => !name.startsWith("_"))
+      .map((name) => `.husky/${name}`)
+      .filter(isFile);
+  } catch {
+    /* ignore */
+  }
+  const split = splitHookFiles(files);
+  return [
+    {
       name: "husky",
       config_path: ".husky/",
       raw_excerpt_length: split.commit.length + split.push.length,
       ...classifyHook(split),
-    });
-  }
+    },
+  ];
+}
 
-  if (isFile("package.json")) {
-    const content = readSafe("package.json") ?? "";
-    try {
-      const pkg = JSON.parse(content);
-      const checks = [];
-      if (pkg["simple-git-hooks"])
-        checks.push({
-          tool: "simple-git-hooks",
-          body: JSON.stringify(pkg["simple-git-hooks"]),
-        });
-      if (pkg["lint-staged"])
-        checks.push({
-          tool: "lint-staged",
-          body: JSON.stringify(pkg["lint-staged"]),
-        });
-      if (pkg.husky)
-        checks.push({
-          tool: "husky (package.json)",
-          body: JSON.stringify(pkg.husky),
-        });
-      if (pkg["pre-commit"])
-        checks.push({
-          tool: "pre-commit (npm)",
-          body: JSON.stringify(pkg["pre-commit"]),
-        });
-      for (const c of checks) {
-        frameworks.push({
-          name: c.tool,
+const PACKAGE_JSON_HOOK_KEYS = [
+  ["simple-git-hooks", "simple-git-hooks"],
+  ["lint-staged", "lint-staged"],
+  ["husky", "husky (package.json)"],
+  ["pre-commit", "pre-commit (npm)"],
+];
+
+function packageJsonFrameworks() {
+  if (!isFile("package.json")) return [];
+  try {
+    const pkg = JSON.parse(readSafe("package.json") ?? "");
+    const scripts = JSON.stringify(pkg.scripts || {});
+    return PACKAGE_JSON_HOOK_KEYS.filter(([key]) => pkg[key]).map(
+      ([key, tool]) => {
+        const body = JSON.stringify(pkg[key]);
+        return {
+          name: tool,
           config_path: "package.json",
-          raw_excerpt_length: c.body.length,
-          ...classifyHook(
-            { commit: c.body + "\n" + JSON.stringify(pkg.scripts || {}) },
-            false,
-          ),
-        });
-      }
-    } catch {
-      /* ignore malformed package.json */
-    }
+          raw_excerpt_length: body.length,
+          ...classifyHook({ commit: body + "\n" + scripts }, false),
+        };
+      },
+    );
+  } catch {
+    return [];
   }
+}
 
-  for (const p of ["captainhook.json", ".captainhook.json"]) {
-    if (isFile(p)) {
-      const content = readSafe(p) ?? "";
-      frameworks.push({
-        name: "captainhook",
-        config_path: toPosix(p),
-        raw_excerpt_length: content.length,
-        ...classifyHook({ commit: content }),
-      });
-    }
-  }
-
-  if (isFile(".overcommit.yml")) {
-    const content = readSafe(".overcommit.yml") ?? "";
-    frameworks.push({
-      name: "overcommit",
-      config_path: ".overcommit.yml",
-      raw_excerpt_length: content.length,
-      ...classifyHook({ commit: content }),
-    });
-  }
-
+function gitHooksDirFrameworks(hooks) {
+  const frameworks = [];
   const unwiredHookDirs = [];
   for (const { dir, source } of gitHookDirs(hooks)) {
     if (!isDir(dir)) continue;
@@ -697,6 +648,42 @@ export function detectPreCommit({ hooks } = {}) {
       ...provenance,
     });
   }
+
+  return { frameworks, unwiredHookDirs };
+}
+
+export function detectPreCommit({ hooks } = {}) {
+  const asCommit = (content) => ({ commit: content });
+  const gitHooksDir = gitHooksDirFrameworks(hooks);
+  const frameworks = [
+    ...configFileFrameworks(
+      [".pre-commit-config.yaml", ".pre-commit-config.yml"],
+      "pre-commit",
+      splitPreCommitConfig,
+    ),
+    ...configFileFrameworks(
+      [
+        "lefthook.yml",
+        "lefthook.yaml",
+        ".lefthook.yml",
+        ".lefthook.yaml",
+        ".config/lefthook.yml",
+        ".config/lefthook.yaml",
+      ],
+      "lefthook",
+      splitLefthook,
+    ),
+    ...huskyFrameworks(),
+    ...packageJsonFrameworks(),
+    ...configFileFrameworks(
+      ["captainhook.json", ".captainhook.json"],
+      "captainhook",
+      asCommit,
+    ),
+    ...configFileFrameworks([".overcommit.yml"], "overcommit", asCommit),
+    ...gitHooksDir.frameworks,
+  ];
+  const unwiredHookDirs = gitHooksDir.unwiredHookDirs;
 
   return {
     detected: frameworks.length > 0,
