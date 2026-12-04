@@ -1160,6 +1160,51 @@ export function detectOwnersFiles({ codeowners } = {}) {
   };
 }
 
+function hasSecurityTools(sec) {
+  return Boolean(
+    sec.sast.length ||
+    sec.sca.length ||
+    sec.secrets.length ||
+    sec.dep_audit.length ||
+    sec.dast.length,
+  );
+}
+
+function huskyHookBody() {
+  let body = "";
+  try {
+    for (const name of listDir(".husky")) {
+      const file = `.husky/${name}`;
+      if (isFile(file) && !name.startsWith("_"))
+        body += "\n" + (readSafe(file) ?? "");
+    }
+  } catch {
+    /* ignore */
+  }
+  return body;
+}
+
+function preCommitFrameworkBody(f) {
+  if (f.config_path === ".husky/") return huskyHookBody();
+  if (f.hook_files) return readHookFiles(f.hook_files);
+  return readSafe(f.config_path) ?? "";
+}
+
+function collectPreCommitSources(frameworks) {
+  const sources = [];
+  for (const f of frameworks) {
+    const sec = classifySecurity(expandHookText(preCommitFrameworkBody(f)));
+    if (hasSecurityTools(sec))
+      sources.push({
+        source: "pre_commit",
+        path: f.config_path,
+        framework: f.name,
+        security_tools: sec,
+      });
+  }
+  return sources;
+}
+
 export function buildSecurityGates(preCommit, ci, { paths = {} } = {}) {
   const workflowTriggers = [];
   const allCiFiles = [...ci.workflows, ...ci.other_provider_files];
@@ -1195,13 +1240,7 @@ export function buildSecurityGates(preCommit, ci, { paths = {} } = {}) {
   const ciSources = [];
   for (const w of allCiFiles) {
     const sec = classifySecurity(ciText(w.path, w.provider));
-    if (
-      sec.sast.length ||
-      sec.sca.length ||
-      sec.secrets.length ||
-      sec.dep_audit.length ||
-      sec.dast.length
-    ) {
+    if (hasSecurityTools(sec)) {
       ciSources.push({
         source: "ci",
         path: w.path,
@@ -1210,41 +1249,7 @@ export function buildSecurityGates(preCommit, ci, { paths = {} } = {}) {
       });
     }
   }
-  const preCommitSources = [];
-  for (const f of preCommit.frameworks) {
-    let body;
-    if (f.config_path === ".husky/") {
-      body = "";
-      try {
-        for (const name of listDir(".husky")) {
-          const file = `.husky/${name}`;
-          if (isFile(file) && !name.startsWith("_"))
-            body += "\n" + (readSafe(file) ?? "");
-        }
-      } catch {
-        /* ignore */
-      }
-    } else if (f.hook_files) {
-      body = readHookFiles(f.hook_files);
-    } else {
-      body = readSafe(f.config_path) ?? "";
-    }
-    const sec = classifySecurity(expandHookText(body));
-    if (
-      sec.sast.length ||
-      sec.sca.length ||
-      sec.secrets.length ||
-      sec.dep_audit.length ||
-      sec.dast.length
-    ) {
-      preCommitSources.push({
-        source: "pre_commit",
-        path: f.config_path,
-        framework: f.name,
-        security_tools: sec,
-      });
-    }
-  }
+  const preCommitSources = collectPreCommitSources(preCommit.frameworks);
 
   const allSources = [...ciSources, ...preCommitSources];
   const buildCategory = (cat) => {
