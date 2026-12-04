@@ -17,6 +17,12 @@ jobs:
   triage:
     name: Triage issue with Claude
     runs-on: ubuntu-latest
+    if: >-
+      !contains(github.event.issue.labels.*.name, 'triage:ready')
+      && (
+        contains(github.event.issue.labels.*.name, 'needs-triage')
+        || contains(github.event.issue.labels.*.name, 'triage:needs-info')
+      )
     steps:
       - name: Gate check
         id: gate
@@ -36,31 +42,18 @@ jobs:
 
           HAS_BUG=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "bug")] | length > 0')
           HAS_ENH=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "enhancement")] | length > 0')
-          HAS_NT=$(echo "$LABELS_JSON"  | jq -r '[.[] | select(.name == "needs-triage")] | length > 0')
+          HAS_NI=$(echo "$LABELS_JSON"    | jq -r '[.[] | select(.name == "triage:needs-info")] | length > 0')
+          HAS_ANY_TRIAGE=$(echo "$LABELS_JSON" | jq -r \
+            '[.[] | select(.name | startswith("triage:"))] | length > 0')
 
-          if [ "$HAS_BUG" != "true" ] && [ "$HAS_ENH" != "true" ] && [ "$HAS_NT" != "true" ]; then
-            echo "No qualifying label — skipping."
+          if [ "$HAS_ANY_TRIAGE" == "true" ] && [ "$HAS_NI" != "true" ]; then
+            echo "Issue has an unrecognised triage:* label — skipping."
             skip
           fi
 
           if   [ "$HAS_BUG" == "true" ]; then RUBRIC="bug.md"
           elif [ "$HAS_ENH" == "true" ]; then RUBRIC="feature.md"
           else                                RUBRIC="generic.md"
-          fi
-
-          HAS_READY=$(echo "$LABELS_JSON" | jq -r '[.[] | select(.name == "triage:ready")] | length > 0')
-          HAS_NI=$(echo "$LABELS_JSON"    | jq -r '[.[] | select(.name == "triage:needs-info")] | length > 0')
-          HAS_ANY_TRIAGE=$(echo "$LABELS_JSON" | jq -r \
-            '[.[] | select(.name | startswith("triage:"))] | length > 0')
-
-          if [ "$HAS_READY" == "true" ]; then
-            echo "Issue has triage:ready — skipping."
-            skip
-          fi
-
-          if [ "$HAS_ANY_TRIAGE" == "true" ] && [ "$HAS_NI" != "true" ]; then
-            echo "Issue has an unrecognised triage:* label — skipping."
-            skip
           fi
 
           if [ "$EVENT_ACTION" == "edited" ]; then
@@ -242,6 +235,7 @@ jobs:
             gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "triage:needs-info"
             gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "triage:ready" 2>/dev/null || true
           fi
+          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "needs-triage" 2>/dev/null || true
 
       - name: Post triage-unavailable comment
         if: >-
@@ -255,7 +249,7 @@ jobs:
         run: |
           set -euo pipefail
           MARKER='<!-- triage-bot -->'
-          BODY="Automated triage is temporarily unavailable — will retry on the next eligible event (e.g. adding a qualifying label or editing the issue body).
+          BODY="Automated triage is temporarily unavailable — will retry on the next eligible event (e.g. adding needs-triage or editing the issue body while triage:needs-info is set).
 
           ${MARKER}"
           BODY_FILE=$(mktemp)

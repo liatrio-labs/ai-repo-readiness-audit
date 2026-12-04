@@ -198,22 +198,27 @@ Docs no longer auto-load into agent context. Revert this commit to roll back.
 
 This section is for maintainers, and for anyone running the workflow on a fork.
 
-When an issue is labeled with **`bug`**, **`enhancement`**, or **`needs-triage`** (including
-labels applied by issue templates on create), the
-[Issue Triage workflow](.github/workflows/issue-triage.yml) runs automatically:
+Triage is **opt-in**. Issue templates may apply **`bug`** or **`enhancement`** for
+classification; those labels alone do **not** start the workflow. A maintainer (or anyone
+with label permission) must add **`needs-triage`** to run the
+[Issue Triage workflow](.github/workflows/issue-triage.yml):
 
 1. **Rubric selection** — the workflow picks a quality rubric based on the issue labels:
    `bug` → `.github/issue-quality/bug.md`; `enhancement` → `feature.md`;
-   `needs-triage` only → `generic.md`; both `bug + enhancement` → `bug.md`.
+   neither → `generic.md`; both `bug + enhancement` → `bug.md`.
 2. **Claude review** — Claude evaluates the issue against the rubric and posts (or updates)
    a single sticky comment marked with `<!-- triage-bot -->`.
-3. **Triage labels** — the comment is accompanied by exactly one mutually exclusive label:
+3. **Triage labels** — a successful run removes `needs-triage` and sets exactly one
+   mutually exclusive outcome label:
    - `triage:ready` — enough detail to pick up.
    - `triage:needs-info` — one or more gaps; the comment lists concrete asks.
+   If the workflow fails before apply, `needs-triage` stays so a later eligible event can
+   retry.
 
-**Re-triage on edits:** if an issue is edited while `triage:needs-info` is set (or before any
-triage label is assigned), the workflow re-runs and updates the same comment. Edits are
-throttled to once per 60 seconds to avoid burst noise.
+**Re-triage on edits:** if an issue is edited while `triage:needs-info` is set, the
+workflow re-runs and updates the same comment. Edits are throttled to once per 60 seconds
+to avoid burst noise. To force another pass after `triage:ready`, remove that label and
+add `needs-triage` again.
 
 **Humans are never blocked.** Anyone on the team can pick up or advance an issue regardless
 of its triage label — the labels are signals for automation and board filtering, not gates.
