@@ -930,6 +930,65 @@ function golangciEnabled(text) {
   return on;
 }
 
+function lintEslint(p, text, add) {
+  for (const kind of ["naming", "imports"])
+    for (const [rule, re] of COMPILED_ESLINT[kind])
+      if (re.test(text)) add(kind, "eslint", p, rule);
+}
+
+function lintBiome(p, text, add) {
+  if (ruleOn("useNamingConvention").test(text))
+    add("naming", "biome", p, "useNamingConvention");
+  if (/"organizeImports"\s*:\s*(\{\s*"enabled"\s*:\s*true|"on")/.test(text))
+    add("imports", "biome", p, "organizeImports");
+}
+
+function lintRuff(name, p, text, add) {
+  const codes = ruffSelected(
+    name === "pyproject.toml" ? tomlTables(text, "tool.ruff") : text,
+  );
+  if (codes.some((c) => c === "ALL" || /^N\d*$/.test(c)))
+    add("naming", "ruff", p, "N (pep8-naming)");
+  if (codes.some((c) => c === "ALL" || /^I\d*$/.test(c)))
+    add("imports", "ruff", p, "I (isort)");
+  if (name === "pyproject.toml" && /^\[tool\.isort\]/m.test(text))
+    add("imports", "isort", p, "[tool.isort]");
+}
+
+function lintIsortCfg(name, p, text, add) {
+  if (name === ".isort.cfg" || /^\[(tool:)?isort\]/m.test(text))
+    add("imports", "isort", p, "isort");
+}
+
+function lintGolangci(p, text, add) {
+  for (const l of golangciEnabled(text))
+    if (GOLANGCI[l]) add(GOLANGCI[l], "golangci-lint", p, l);
+}
+
+function lintCheckstyle(p, text, add) {
+  for (const m of text.matchAll(/<module\s+name\s*=\s*"(\w+)"/g)) {
+    if (/Name$|^AbbreviationAsWordInName$/.test(m[1]))
+      add("naming", "checkstyle", p, m[1]);
+    if (
+      /^(ImportOrder|CustomImportOrder|AvoidStarImport|IllegalImport|ImportControl)$/.test(
+        m[1],
+      )
+    )
+      add("imports", "checkstyle", p, m[1]);
+  }
+}
+
+function lintConfigFile(name, p, text, add) {
+  if (ESLINT_RE.test(name)) lintEslint(p, text, add);
+  else if (/^biome/.test(name)) lintBiome(p, text, add);
+  else if (/ruff\.toml$|^pyproject\.toml$/.test(name))
+    lintRuff(name, p, text, add);
+  else if (name === "setup.cfg" || name === ".isort.cfg")
+    lintIsortCfg(name, p, text, add);
+  else if (/^\.golangci/.test(name)) lintGolangci(p, text, add);
+  else lintCheckstyle(p, text, add);
+}
+
 export function lintConventions() {
   const naming = [];
   const imports = [];
@@ -944,44 +1003,7 @@ export function lintConventions() {
       add("naming", "rubocop", p, "Naming cops (on by default)");
       continue;
     }
-    const text = readSafe(p) ?? "";
-    if (ESLINT_RE.test(name)) {
-      for (const kind of ["naming", "imports"])
-        for (const [rule, re] of COMPILED_ESLINT[kind])
-          if (re.test(text)) add(kind, "eslint", p, rule);
-    } else if (/^biome/.test(name)) {
-      if (ruleOn("useNamingConvention").test(text))
-        add("naming", "biome", p, "useNamingConvention");
-      if (/"organizeImports"\s*:\s*(\{\s*"enabled"\s*:\s*true|"on")/.test(text))
-        add("imports", "biome", p, "organizeImports");
-    } else if (/ruff\.toml$|^pyproject\.toml$/.test(name)) {
-      const codes = ruffSelected(
-        name === "pyproject.toml" ? tomlTables(text, "tool.ruff") : text,
-      );
-      if (codes.some((c) => c === "ALL" || /^N\d*$/.test(c)))
-        add("naming", "ruff", p, "N (pep8-naming)");
-      if (codes.some((c) => c === "ALL" || /^I\d*$/.test(c)))
-        add("imports", "ruff", p, "I (isort)");
-      if (name === "pyproject.toml" && /^\[tool\.isort\]/m.test(text))
-        add("imports", "isort", p, "[tool.isort]");
-    } else if (name === "setup.cfg" || name === ".isort.cfg") {
-      if (name === ".isort.cfg" || /^\[(tool:)?isort\]/m.test(text))
-        add("imports", "isort", p, "isort");
-    } else if (/^\.golangci/.test(name)) {
-      for (const l of golangciEnabled(text))
-        if (GOLANGCI[l]) add(GOLANGCI[l], "golangci-lint", p, l);
-    } else {
-      for (const m of text.matchAll(/<module\s+name\s*=\s*"(\w+)"/g)) {
-        if (/Name$|^AbbreviationAsWordInName$/.test(m[1]))
-          add("naming", "checkstyle", p, m[1]);
-        if (
-          /^(ImportOrder|CustomImportOrder|AvoidStarImport|IllegalImport|ImportControl)$/.test(
-            m[1],
-          )
-        )
-          add("imports", "checkstyle", p, m[1]);
-      }
-    }
+    lintConfigFile(name, p, readSafe(p) ?? "", add);
   }
   return {
     naming: naming.slice(0, 10),
