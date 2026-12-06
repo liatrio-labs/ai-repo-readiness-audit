@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ai-repo-readiness — AI Native Repo Audit</title>
+<title>ai-repo-readiness-audit — AI Native Repo Audit</title>
 <script>
 (function () {
   try {
@@ -611,14 +611,14 @@
       <svg class="theme-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.4v1.7M8 12.9v1.7M1.4 8h1.7M12.9 8h1.7M3.3 3.3l1.2 1.2M11.5 11.5l1.2 1.2M3.3 12.7l1.2-1.2M11.5 4.5l1.2-1.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
     <div class="eyebrow">AI native repo audit</div>
-    <h1>ai-repo-readiness</h1>
+    <h1>ai-repo-readiness-audit</h1>
     <dl class="meta">
-      <div><dt>Generated</dt><dd>December 3, 2026 at 8:54 PM</dd></div>
-      <div><dt>Version</dt><dd>v4.1.9</dd></div>
+      <div><dt>Generated</dt><dd>December 6, 2026 at 10:03 PM</dd></div>
+      <div><dt>Version</dt><dd>v1.1.4</dd></div>
       <div><dt>Harnesses</dt><dd>claude-code, cursor</dd></div>
       <div><dt>Model</dt><dd>claude-sonnet-5-5</dd></div>
-      <div><dt>Run time</dt><dd>30s</dd></div>
-      <div><dt>Engine</dt><dd>b8b8917</dd></div>
+      <div><dt>Run time</dt><dd>25s</dd></div>
+      <div><dt>Engine</dt><dd>ed74014</dd></div>
       <div><dt>monorepo</dt><dd>No</dd></div>
       <div><dt>Planning</dt><dd>Yes</dd></div>
       <div><dt>AI-review</dt><dd>Yes</dd></div>
@@ -630,14 +630,14 @@
     <div class="hero">
       <span class="card-title">Overall readiness</span>
       
-      <span class="hero-value">81%</span>
+      <span class="hero-value">82%</span>
       <span class="hero-note">95 checks</span>
     </div>
     <div class="summary-body">
       <div class="tiles" id="summary-tiles">
           <div class="tile s-pass" role="button" tabindex="0" data-filter="pass" aria-pressed="false">
             <span class="tile-label s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</span>
-            <span class="tile-value">57</span>
+            <span class="tile-value">58</span>
           </div>
           <div class="tile s-partial" role="button" tabindex="0" data-filter="partial" aria-pressed="false">
             <span class="tile-label s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span>
@@ -645,11 +645,11 @@
           </div>
           <div class="tile s-fail" role="button" tabindex="0" data-filter="fail" aria-pressed="false">
             <span class="tile-label s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>Not yet</span>
-            <span class="tile-value">8</span>
+            <span class="tile-value">7</span>
           </div>
       </div>
-      <div class="bar bar-filter" role="group" aria-label="57 Pass, 14 Partial, 8 Not yet. Click a segment to filter."><span class="seg s-pass" style="flex-grow:57" data-tip="57 Pass" data-filter="pass" tabindex="0" role="button" aria-pressed="false" aria-label="57 Pass"></span><span class="seg s-partial" style="flex-grow:14" data-tip="14 Partial" data-filter="partial" tabindex="0" role="button" aria-pressed="false" aria-label="14 Partial"></span><span class="seg s-fail" style="flex-grow:8" data-tip="8 Not yet" data-filter="fail" tabindex="0" role="button" aria-pressed="false" aria-label="8 Not yet"></span></div>
-      <p class="narrative">The repo is strong on Foundations, Wayfinding and documentation. Most room for improvement is in guardrails and loop confidence: no agent tool hooks, no end-to-end suite, no review dimensions in AGENTS.md and a partial sandbox setup. The highest-leverage next step is adding agent tool hooks (e.g. a Claude Code hook running the linters) so the rules in AGENTS.md are enforced deterministically.</p>
+      <div class="bar bar-filter" role="group" aria-label="58 Pass, 14 Partial, 7 Not yet. Click a segment to filter."><span class="seg s-pass" style="flex-grow:58" data-tip="58 Pass" data-filter="pass" tabindex="0" role="button" aria-pressed="false" aria-label="58 Pass"></span><span class="seg s-partial" style="flex-grow:14" data-tip="14 Partial" data-filter="partial" tabindex="0" role="button" aria-pressed="false" aria-label="14 Partial"></span><span class="seg s-fail" style="flex-grow:7" data-tip="7 Not yet" data-filter="fail" tabindex="0" role="button" aria-pressed="false" aria-label="7 Not yet"></span></div>
+      <p class="narrative">The repo is well set up for agents: a short AGENTS.md, a development guide, pre-commit hooks, CI, and its own skills. Most room for improvement is in Tight Loops and Safe Passage: no coverage floor, no SAST, no end-to-end evals for the skill, unpinned third-party actions, and no committed agent hooks or sandbox. The highest-leverage next step is to add a coverage threshold plus a SAST scan to CI, then pin the actions by SHA.</p>
     </div>
   </section>
 
@@ -676,7 +676,7 @@
       <article class="fix-card s-partial">
         <div class="fix-card-top">
           <span class="fix-card-rank">Fix 1</span>
-          <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span><span class="effort-size" tabindex="0" data-tip="&lt;1h — Five env vars used in .github/scripts need adding to the existing CONTRIBUTING.md:245 list." aria-label="Effort S: &lt;1h — Five env vars used in .github/scripts need adding to the existing CONTRIBUTING.md:245 list.">S</span>
+          <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span><span class="effort-size" tabindex="0" data-tip="&lt;1h — 5 env vars read in .github/scripts (e.g. COMMIT_MESSAGE, EXEC_FILE) need rows in the CONTRIBUTING.md:250 table." aria-label="Effort S: &lt;1h — 5 env vars read in .github/scripts (e.g. COMMIT_MESSAGE, EXEC_FILE) need rows in the CONTRIBUTING.md:250 table.">S</span>
         </div>
         <h3>#5 Declared configuration</h3>
         <p class="fix-card-meta">Foundations</p>
@@ -687,7 +687,7 @@
       <article class="fix-card s-partial">
         <div class="fix-card-top">
           <span class="fix-card-rank">Fix 2</span>
-          <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span><span class="effort-size" tabindex="0" data-tip="&lt;1h — CLAUDE.md is a symlink to AGENTS.md; removing one file." aria-label="Effort S: &lt;1h — CLAUDE.md is a symlink to AGENTS.md; removing one file.">S</span>
+          <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span><span class="effort-size" tabindex="0" data-tip="&lt;1h — CLAUDE.md is already a symlink to AGENTS.md; only the redundant link needs a decision." aria-label="Effort S: &lt;1h — CLAUDE.md is already a symlink to AGENTS.md; only the redundant link needs a decision.">S</span>
         </div>
         <h3>#13 AGENTS.md is the only instruction file</h3>
         <p class="fix-card-meta">Wayfinding</p>
@@ -698,7 +698,7 @@
       <article class="fix-card s-partial">
         <div class="fix-card-top">
           <span class="fix-card-rank">Fix 3</span>
-          <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span><span class="effort-size" tabindex="0" data-tip="&lt;1h — One restated runner target at AGENTS.md:32-33 in a 61-line file." aria-label="Effort S: &lt;1h — One restated runner target at AGENTS.md:32-33 in a 61-line file.">S</span>
+          <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span><span class="effort-size" tabindex="0" data-tip="&lt;1h — One offender: AGENTS.md:32-33 restates a task-runner target; delete two lines." aria-label="Effort S: &lt;1h — One offender: AGENTS.md:32-33 restates a task-runner target; delete two lines.">S</span>
         </div>
         <h3>#15 Contains only what agents cannot discover</h3>
         <p class="fix-card-meta">Wayfinding</p>
@@ -757,10 +757,10 @@
             <span class="phase-num">4</span>
             <span class="journey-name"><strong>Safe Passage</strong><span>Mistakes are contained</span></span>
             <span class="journey-bar">
-              <div class="bar" role="img" aria-label="4 Pass, 5 Partial, 2 Not yet"><span class="seg s-pass" style="flex-grow:4" data-tip="4 Pass"></span><span class="seg s-partial" style="flex-grow:5" data-tip="5 Partial"></span><span class="seg s-fail" style="flex-grow:2" data-tip="2 Not yet"></span></div>
+              <div class="bar" role="img" aria-label="5 Pass, 5 Partial, 1 Not yet"><span class="seg s-pass" style="flex-grow:5" data-tip="5 Pass"></span><span class="seg s-partial" style="flex-grow:5" data-tip="5 Partial"></span><span class="seg s-fail" style="flex-grow:1" data-tip="1 Not yet"></span></div>
               <span class="journey-meta">14 checks · 8 of 8 criteria covered</span>
             </span>
-            <span class="journey-pct">59%</span>
+            <span class="journey-pct">68%</span>
           </a>
         </li>
         <li>
@@ -768,10 +768,10 @@
             <span class="phase-num">5</span>
             <span class="journey-name"><strong>Handoff</strong><span>Work can be delegated</span></span>
             <span class="journey-bar">
-              <div class="bar" role="img" aria-label="8 Pass, 1 Partial, 1 Not yet"><span class="seg s-pass" style="flex-grow:8" data-tip="8 Pass"></span><span class="seg s-partial" style="flex-grow:1" data-tip="1 Partial"></span><span class="seg s-fail" style="flex-grow:1" data-tip="1 Not yet"></span></div>
+              <div class="bar" role="img" aria-label="9 Pass, 0 Partial, 1 Not yet"><span class="seg s-pass" style="flex-grow:9" data-tip="9 Pass"></span><span class="seg s-fail" style="flex-grow:1" data-tip="1 Not yet"></span></div>
               <span class="journey-meta">13 checks · 7 of 8 criteria covered</span>
             </span>
-            <span class="journey-pct">85%</span>
+            <span class="journey-pct">90%</span>
           </a>
         </li>
         <li>
@@ -779,10 +779,10 @@
             <span class="phase-num">6</span>
             <span class="journey-name"><strong>Momentum</strong><span>The repo keeps improving</span></span>
             <span class="journey-bar">
-              <div class="bar" role="img" aria-label="4 Pass, 1 Partial, 1 Not yet"><span class="seg s-pass" style="flex-grow:4" data-tip="4 Pass"></span><span class="seg s-partial" style="flex-grow:1" data-tip="1 Partial"></span><span class="seg s-fail" style="flex-grow:1" data-tip="1 Not yet"></span></div>
+              <div class="bar" role="img" aria-label="3 Pass, 2 Partial, 1 Not yet"><span class="seg s-pass" style="flex-grow:3" data-tip="3 Pass"></span><span class="seg s-partial" style="flex-grow:2" data-tip="2 Partial"></span><span class="seg s-fail" style="flex-grow:1" data-tip="1 Not yet"></span></div>
               <span class="journey-meta">7 checks · 6 of 7 criteria covered</span>
             </span>
-            <span class="journey-pct">75%</span>
+            <span class="journey-pct">67%</span>
           </a>
         </li>
     </ol>
@@ -807,17 +807,17 @@
       <li><a href="#phase-4" class="phase-nav-link" title="Safe Passage" style="--pc:#b05d14">
         <span class="phase-num">4</span>
         <span class="phase-nav-name">Safe Passage</span>
-        <span class="phase-nav-pct">59%</span>
+        <span class="phase-nav-pct">68%</span>
       </a></li>
       <li><a href="#phase-5" class="phase-nav-link" title="Handoff" style="--pc:#a83254">
         <span class="phase-num">5</span>
         <span class="phase-nav-name">Handoff</span>
-        <span class="phase-nav-pct">85%</span>
+        <span class="phase-nav-pct">90%</span>
       </a></li>
       <li><a href="#phase-6" class="phase-nav-link" title="Momentum" style="--pc:#3f7d12">
         <span class="phase-num">6</span>
         <span class="phase-nav-name">Momentum</span>
-        <span class="phase-nav-pct">75%</span>
+        <span class="phase-nav-pct">67%</span>
       </a></li>
     </ol>
   </nav>
@@ -962,13 +962,13 @@
                 
               </div>
               <p class="why">An agent can't ask a teammate how to get started, so a fresh clone has to reach a running target from written steps that exist.</p>
-              <p class="evidence">README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…</p>
+              <p class="evidence">README.md :81 Install: 1 step (node &lt;skill-dir&gt;/scripts/deterministic-report.mjs --harnesses claude-code --mono).</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: foundations.run_path</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>README.md :81 Install: 1 step (node &lt;skill-dir&gt;/scripts/deterministic-report.mjs --harnesses claude-code --mono).</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: README.md :81 Install: 1 step (node &lt;skill-dir&gt;/scripts/deterministic-report.mjs --harnesses claude-code --mono).</dd></div>
                 </dl>
               </details>
               
@@ -989,17 +989,17 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#5</span>
-                <h4>Declared configuration</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Five env vars used in .github/scripts need adding to the existing CONTRIBUTING.md:245 list." aria-label="Effort S: &lt;1h — Five env vars used in .github/scripts need adding to the existing CONTRIBUTING.md:245 list.">S</span>
+                <h4>Declared configuration</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — 5 env vars read in .github/scripts (e.g. COMMIT_MESSAGE, EXEC_FILE) need rows in the CONTRIBUTING.md:250 table." aria-label="Effort S: &lt;1h — 5 env vars read in .github/scripts (e.g. COMMIT_MESSAGE, EXEC_FILE) need rows in the CONTRIBUTING.md:250 table.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="declared-configuration" aria-label="Mark #5 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">An agent that can't see which environment variables the code reads will guess or invent config values.</p>
-              <p class="evidence">CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.</p>
+              <p class="evidence">CONTRIBUTING.md:250 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: foundations.config</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>CONTRIBUTING.md:250 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: CONTRIBUTING.md:250 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.</dd></div>
                 </dl>
               </details>
               <div class="fix"><span class="fix-label">Remediation</span><p>Add COMMIT_MESSAGE, EXEC_FILE, JOB_STATUS +2 more to CONTRIBUTING.md.</p><button type="button" class="fix-copy" data-copy="Add COMMIT_MESSAGE, EXEC_FILE, JOB_STATUS +2 more to CONTRIBUTING.md." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
@@ -1258,7 +1258,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#13</span>
-                <h4>AGENTS.md is the only instruction file</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — CLAUDE.md is a symlink to AGENTS.md; removing one file." aria-label="Effort S: &lt;1h — CLAUDE.md is a symlink to AGENTS.md; removing one file.">S</span>
+                <h4>AGENTS.md is the only instruction file</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — CLAUDE.md is already a symlink to AGENTS.md; only the redundant link needs a decision." aria-label="Effort S: &lt;1h — CLAUDE.md is already a symlink to AGENTS.md; only the redundant link needs a decision.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="agents-md-only-instruction-file" aria-label="Mark #13 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">When AGENTS.md is the one instruction file every harness reads, every agent gets the same instructions and no copy drifts.</p>
@@ -1280,7 +1280,7 @@
               <div class="check-head">
                 <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
                 <span class="check-num">#15</span>
-                <h4>Contains only what agents cannot discover</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — One restated runner target at AGENTS.md:32-33 in a 61-line file." aria-label="Effort S: &lt;1h — One restated runner target at AGENTS.md:32-33 in a 61-line file.">S</span>
+                <h4>Contains only what agents cannot discover</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — One offender: AGENTS.md:32-33 restates a task-runner target; delete two lines." aria-label="Effort S: &lt;1h — One offender: AGENTS.md:32-33 restates a task-runner target; delete two lines.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="agents-md-non-discoverable" aria-label="Mark #15 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Lines that restate what the code already shows cost context in every session without telling the agent anything new.</p>
@@ -1622,13 +1622,13 @@
                 
               </div>
               <p class="why">Agents write commits and branches all day, and can follow the team's naming only if it is written down.</p>
-              <p class="evidence">commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional.</p>
+              <p class="evidence">commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 16/16 recent subjects conventional.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: briefing.file, agents_md_signals.conventions, git_history.shallow</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional.</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 16/16 recent subjects conventional.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 16/16 recent subjects conventional.</dd></div>
                 </dl>
               </details>
               
@@ -1644,13 +1644,13 @@
                 
               </div>
               <p class="why">Practices a linter can't enforce, such as TDD or a review checklist for finished work, reach an agent only when they are written down.</p>
-              <p class="evidence">AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test.</p>
+              <p class="evidence">AGENTS.md has a Coding standards section: no code comments, ESLint and markdownlint rules, ESM scripts, shell-safety rules for untrusted repos; naming and import rules sit in eslint config.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Rubric for “General coding standards and practices” in references/checks.md</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test.</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>AGENTS.md has a Coding standards section: no code comments, ESLint and markdownlint rules, ESM scripts, shell-safety rules for untrusted repos; naming and import rules sit in eslint config.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: AGENTS.md has a Coding standards section: no code comments, ESLint and markdownlint rules, ESM scripts, shell-safety rules for untrusted repos; naming and import rules sit in eslint config.</dd></div>
                 </dl>
               </details>
               
@@ -1758,13 +1758,13 @@
                 
               </div>
               <p class="why">Out-of-date docs are worse than none, because an agent will trust them.</p>
-              <p class="evidence">Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json).</p>
+              <p class="evidence">Judged README.md, AGENTS.md, CONTRIBUTING.md and docs/DEVELOPMENT.md against the code: no high or medium findings; the only unfound names are generated .ai-readiness files and .tools.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Rubric for “Docs match the code” in references/checks.md</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json).</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json).</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>Judged README.md, AGENTS.md, CONTRIBUTING.md and docs/DEVELOPMENT.md against the code: no high or medium findings; the only unfound names are generated .ai-readiness files and .tools.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: Judged README.md, AGENTS.md, CONTRIBUTING.md and docs/DEVELOPMENT.md against the code: no high or medium findings; the only unfound names are generated .ai-readiness files and .tools.</dd></div>
                 </dl>
               </details>
               
@@ -1859,13 +1859,13 @@
                 
               </div>
               <p class="why">Skills that capture framework guidance and discipline expertise, such as testing strategy or security review, give agents the team's know-how rather than generic defaults.</p>
-              <p class="evidence">skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub.</p>
+              <p class="evidence">The edit-checks skill (.agents/skills/edit-checks) and ai-repo-readiness-audit encode this repo's own check workflow; neither is a stub.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Rubric for “Skills cover organizational knowledge” in references/checks.md</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub.</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>The edit-checks skill (.agents/skills/edit-checks) and ai-repo-readiness-audit encode this repo's own check workflow; neither is a stub.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: The edit-checks skill (.agents/skills/edit-checks) and ai-repo-readiness-audit encode this repo's own check workflow; neither is a stub.</dd></div>
                 </dl>
               </details>
               
@@ -1881,13 +1881,13 @@
                 
               </div>
               <p class="why">Skills kept in version control and updated as practices evolve stop agents from following practices the team has dropped.</p>
-              <p class="evidence">All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months.</p>
+              <p class="evidence">All 2 skill packages git_tracked; latest last_commit_iso 2026-12-04T22:08:35Z (ai-repo-readiness-audit), within 6 months.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: skill_packages.detected, skill_packages.packages[].committed, skill_packages.packages[].last_commit_iso, skill_packages.untracked, repo_first_commit_iso, generated_at, git_history.shallow</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months.</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>All 2 skill packages git_tracked; latest last_commit_iso 2026-12-04T22:08:35Z (ai-repo-readiness-audit), within 6 months.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: All 2 skill packages git_tracked; latest last_commit_iso 2026-12-04T22:08:35Z (ai-repo-readiness-audit), within 6 months.</dd></div>
                 </dl>
               </details>
               
@@ -1903,13 +1903,13 @@
                 
               </div>
               <p class="why">A frontend skill shouldn't load while an agent works in a backend service, so a monorepo's rules say which skills apply where.</p>
-              <p class="evidence">answers.monorepo: &quot;no&quot; — not a monorepo, so path-scoped skills are not needed.</p>
+              <p class="evidence">answers.monorepo is no, so skill scoping by package does not apply.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Rubric for “Monorepo: file-path-scoped rules say which skills apply where” in references/checks.md</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>answers.monorepo: &quot;no&quot; — not a monorepo, so path-scoped skills are not needed.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>N/A based on: answers.monorepo: &quot;no&quot; — not a monorepo, so path-scoped skills are not needed.</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>answers.monorepo is no, so skill scoping by package does not apply.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>N/A based on: answers.monorepo is no, so skill scoping by package does not apply.</dd></div>
                 </dl>
               </details>
               
@@ -1952,7 +1952,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#41</span>
-                <h4>Guardrails against destructive actions</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add deny rules to a single .claude/settings.json; AGENTS.md already names the commands." aria-label="Effort S: &lt;1h — Add deny rules to a single .claude/settings.json; AGENTS.md already names the commands.">S</span>
+                <h4>Guardrails against destructive actions</h4><span class="effort-size" tabindex="0" data-tip="half-day — Neither claude-code nor cursor config blocks anything; adding deny rules for both needs agreement on what to block." aria-label="Effort M: half-day — Neither claude-code nor cursor config blocks anything; adding deny rules for both needs agreement on what to block.">M</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="destructive-action-guardrails" aria-label="Mark #41 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Guardrails against destructive commands lower the blast radius when an agent misjudges an action.</p>
@@ -2009,7 +2009,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#43</span>
-                <h4>Files stay under 1,000 lines</h4><span class="effort-size" tabindex="0" data-tip="1-2d — 9 files over 1k lines, e.g. scripts/lib/tight-loops.mjs at 2,239; recent refactor(inventory) shows the pattern." aria-label="Effort L: 1-2d — 9 files over 1k lines, e.g. scripts/lib/tight-loops.mjs at 2,239; recent refactor(inventory) shows the pattern.">L</span>
+                <h4>Files stay under 1,000 lines</h4><span class="effort-size" tabindex="0" data-tip="1-2d — 9 files exceed 1k lines, e.g. scripts/lib/tight-loops.mjs at 2,239; splitting needs test-covered refactors." aria-label="Effort L: 1-2d — 9 files exceed 1k lines, e.g. scripts/lib/tight-loops.mjs at 2,239; splitting needs test-covered refactors.">L</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="files-under-1000-lines" aria-label="Mark #43 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">A god file forces an agent to load thousands of lines to change one function.</p>
@@ -2054,7 +2054,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#45</span>
-                <h4>All pre-commit checks also run in CI</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add one format step to the existing pr-checks workflow." aria-label="Effort S: &lt;1h — Add one format step to the existing pr-checks workflow.">S</span>
+                <h4>All pre-commit checks also run in CI</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Format runs in pre-commit but not CI; DEVELOPMENT.md already plans a CI format:check job." aria-label="Effort S: &lt;1h — Format runs in pre-commit but not CI; DEVELOPMENT.md already plans a CI format:check job.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="pre-commit-in-ci" aria-label="Mark #45 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Hooks can be skipped, so CI enforcing the same checks gives defense in depth.</p>
@@ -2203,7 +2203,7 @@
               <div class="check-head">
                 <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
                 <span class="check-num">#50</span>
-                <h4>Agent tool hooks are configured</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — One Claude Code PostToolUse hook running existing npm run lint scripts." aria-label="Effort S: &lt;1h — One Claude Code PostToolUse hook running existing npm run lint scripts.">S</span>
+                <h4>Agent tool hooks are configured</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — No hooks for claude-code or cursor; one settings file can run prettier and eslint after edits." aria-label="Effort S: &lt;1h — No hooks for claude-code or cursor; one settings file can run prettier and eslint after edits.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="agent-tool-hooks" aria-label="Mark #50 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Agent tool hooks run formatting and linting after each edit, so the agent doesn't have to remember to.</p>
@@ -2361,7 +2361,7 @@
               <div class="check-head">
                 <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
                 <span class="check-num">#55</span>
-                <h4>End-to-end confidence</h4><span class="effort-size" tabindex="0" data-tip="1-2d — No evals for the 1 skill package; needs a new eval tool and CI job." aria-label="Effort L: 1-2d — No evals for the 1 skill package; needs a new eval tool and CI job.">L</span>
+                <h4>End-to-end confidence</h4><span class="effort-size" tabindex="0" data-tip="multi-day — No evals for the 1 skill package; needs a new eval suite and a CI job." aria-label="Effort XL: multi-day — No evals for the 1 skill package; needs a new eval suite and a CI job.">XL</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="end-to-end-confidence" aria-label="Mark #55 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Unit tests can pass while the system breaks, and integration or end-to-end suites in CI catch what they miss.</p>
@@ -2391,7 +2391,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#56</span>
-                <h4>Coverage floor</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Node test runner with 71 test files; add a c8/--experimental-test-coverage threshold and CI step." aria-label="Effort S: &lt;1h — Node test runner with 71 test files; add a c8/--experimental-test-coverage threshold and CI step.">S</span>
+                <h4>Coverage floor</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Node test runner and `task coverage` exist; add a threshold and a CI step." aria-label="Effort S: &lt;1h — Node test runner and `task coverage` exist; add a threshold and a CI step.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="coverage-floor" aria-label="Mark #56 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">A coverage floor enforced in CI keeps an agent's changes from landing without tests.</p>
@@ -2421,17 +2421,17 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#59</span>
-                <h4>Agents can trigger CI runs</h4><span class="effort-size" tabindex="0" data-tip="1-2d — Signed-in identity lacks push access; a repo permission/org decision." aria-label="Effort L: 1-2d — Signed-in identity lacks push access; a repo permission/org decision.">L</span>
+                <h4>Agents can trigger CI runs</h4><span class="effort-size" tabindex="0" data-tip="1-2d — The signed-in identity can't push; granting access is an org policy call." aria-label="Effort L: 1-2d — The signed-in identity can't push; granting access is an org policy call.">L</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="agents-trigger-ci" aria-label="Mark #59 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">An agent that can start a CI run can confirm its fix without waiting for a person to rerun the pipeline.</p>
-              <p class="evidence">--online: <code>gh api repos/liatrio-labs/ai-repo-readiness-audit</code> says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 &quot;To try it, run **Readiness Audit** from &quot;, docs/DEVELOPMENT.md:108 &quot;P…</p>
+              <p class="evidence">--online: <code>gh api repos/liatrio-labs/ai-repo-readiness-audit</code> says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 &quot;To try it, run **Readiness Audit** from &quot;, docs/DEVELOPMEN…</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: online.push_access, security_gates.ci_lifecycle.union_events, ci_access.ci_mcp_servers, ci_access.trigger_commands, ci_access.push_ci_lines</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>--online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 &quot;To try it, run **Readiness Audit** from &quot;, docs/DEVELOPMENT.md:108 &quot;P…</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Fail based on: --online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 &quot;To try it, run **Readiness Audit** from &quot;, docs/DEVELOPMENT.md:108 &quot;P…</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>--online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 &quot;To try it, run **Readiness Audit** from &quot;, docs/DEVELOPMEN…</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Fail based on: --online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 &quot;To try it, run **Readiness Audit** from &quot;, docs/DEVELOPMEN…</dd></div>
                 </dl>
               </details>
               <div class="fix"><span class="fix-label">Remediation</span><p>Give the agent's identity push access (a branch push or PR starts CI), or configure the git host's MCP server.</p><button type="button" class="fix-copy" data-copy="Give the agent's identity push access (a branch push or PR starts CI), or configure the git host's MCP server." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
@@ -2451,13 +2451,13 @@
                 
               </div>
               <p class="why">CI on every pull request and merge means no agent change reaches the main line unchecked.</p>
-              <p class="evidence">union_events: [&quot;pull_request&quot;,&quot;push&quot;,&quot;schedule&quot;,&quot;manual&quot;]; providers: [&quot;github-actions&quot;].</p>
+              <p class="evidence">union_events: [&quot;pull_request&quot;,&quot;schedule&quot;,&quot;manual&quot;,&quot;push&quot;]; providers: [&quot;github-actions&quot;].</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: guardrails.ci_workflows.detected, security_gates.ci_lifecycle.union_events, security_gates.ci_lifecycle.providers, security_gates.ci_lifecycle.has_push, security_gates.ci_lifecycle.has_pull_request, security_gates.ci_lifecycle.has_merge_group, security_gates.ci_lifecycle.workflows</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>union_events: [&quot;pull_request&quot;,&quot;push&quot;,&quot;schedule&quot;,&quot;manual&quot;]; providers: [&quot;github-actions&quot;].</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: union_events: [&quot;pull_request&quot;,&quot;push&quot;,&quot;schedule&quot;,&quot;manual&quot;]; providers: [&quot;github-actions&quot;].</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>union_events: [&quot;pull_request&quot;,&quot;schedule&quot;,&quot;manual&quot;,&quot;push&quot;]; providers: [&quot;github-actions&quot;].</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: union_events: [&quot;pull_request&quot;,&quot;schedule&quot;,&quot;manual&quot;,&quot;push&quot;]; providers: [&quot;github-actions&quot;].</dd></div>
                 </dl>
               </details>
               
@@ -2495,13 +2495,13 @@
                 
               </div>
               <p class="why">By the time a slow CI run fails, the agent has moved on, and fixing the issue costs more tokens and time.</p>
-              <p class="evidence">--online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min).</p>
+              <p class="evidence">--online: CI took a median 2.2 min per commit over the last 20 pull request commits (longest 4.4 min).</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: online.ci_durations, security_gates.workflow_timeouts</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>--online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min).</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: --online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min).</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>--online: CI took a median 2.2 min per commit over the last 20 pull request commits (longest 4.4 min).</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: --online: CI took a median 2.2 min per commit over the last 20 pull request commits (longest 4.4 min).</dd></div>
                 </dl>
               </details>
               
@@ -2522,7 +2522,7 @@
               <div class="check-head">
                 <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
                 <span class="check-num">#61</span>
-                <h4>Hands-on run path</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add one interaction step to docs/DEVELOPMENT.md:89 run path." aria-label="Effort S: &lt;1h — Add one interaction step to docs/DEVELOPMENT.md:89 run path.">S</span>
+                <h4>Hands-on run path</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Start command at docs/DEVELOPMENT.md:89 exists; add one documented interaction with expected output." aria-label="Effort S: &lt;1h — Start command at docs/DEVELOPMENT.md:89 exists; add one documented interaction with expected output.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="hands-on-run-path" aria-label="Mark #61 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Written steps to install, start, log in and try one real interaction let an agent see its change working, not just its tests passing.</p>
@@ -2550,7 +2550,7 @@
           <p>Mistakes are contained</p>
         </div>
         <div class="phase-score">
-          <span class="phase-pct">59%</span>
+          <span class="phase-pct">68%</span>
           <span class="phase-sub">14 checks</span>
         </div>
       </header>
@@ -2567,20 +2567,20 @@
               <div class="check-head">
                 <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
                 <span class="check-num">#62</span>
-                <h4>All CI checks are required before merge</h4><span class="effort-size" tabindex="0" data-tip="half-day — Only 3 of 7 PR jobs required in a ruleset; needs repo admin to edit it." aria-label="Effort M: half-day — Only 3 of 7 PR jobs required in a ruleset; needs repo admin to edit it.">M</span>
+                <h4>All CI checks are required before merge</h4><span class="effort-size" tabindex="0" data-tip="half-day — 2 of 7 pull-request jobs aren't required on main (Install with Claude Code and Codex, Dependency review); needs repo admin." aria-label="Effort M: half-day — 2 of 7 pull-request jobs aren't required on main (Install with Claude Code and Codex, Dependency review); needs repo admin.">M</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="required-ci-checks" aria-label="Mark #62 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">A check that can be bypassed at merge stops nothing, so every CI check must pass with no override culture.</p>
-              <p class="evidence">github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…</p>
+              <p class="evidence">github rulesets (classic branch protection unreadable) for main: 5 required check(s) (Markdownlint, Script tests, ESLint and knip, Validate Agent Skill +1 more); pull-request jobs required 5/7, not r…</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: online.status, online.required_checks, security_gates.required_checks_signals.github_settings_yml, answers.required_checks</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>github rulesets (classic branch protection unreadable) for main: 5 required check(s) (Markdownlint, Script tests, ESLint and knip, Validate Agent Skill +1 more); pull-request jobs required 5/7, not r…</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: github rulesets (classic branch protection unreadable) for main: 5 required check(s) (Markdownlint, Script tests, ESLint and knip, Validate Agent Skill +1 more); pull-request jobs required 5/7, not r…</dd></div>
                 </dl>
               </details>
-              <div class="fix"><span class="fix-label">Remediation</span><p>Mark every pull-request CI job as a required status check on main: Install with Claude Code and Codex, ESLint and knip, Workflow lint and security, Dependency review.</p><button type="button" class="fix-copy" data-copy="Mark every pull-request CI job as a required status check on main: Install with Claude Code and Codex, ESLint and knip, Workflow lint and security, Dependency review." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+              <div class="fix"><span class="fix-label">Remediation</span><p>Mark every pull-request CI job as a required status check on main: Install with Claude Code and Codex, Dependency review.</p><button type="button" class="fix-copy" data-copy="Mark every pull-request CI job as a required status check on main: Install with Claude Code and Codex, Dependency review." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
             </div>
           </li>
         </ol>
@@ -2597,7 +2597,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#64</span>
-                <h4>Secrets stay out of code</h4><span class="effort-size" tabindex="0" data-tip="half-day — No secrets manager or CI secret refs detected; needs a convention decision." aria-label="Effort M: half-day — No secrets manager or CI secret refs detected; needs a convention decision.">M</span>
+                <h4>Secrets stay out of code</h4><span class="effort-size" tabindex="0" data-tip="1-2d — No secrets manager or encrypted secrets; choosing one is a team decision." aria-label="Effort L: 1-2d — No secrets manager or encrypted secrets; choosing one is a team decision.">L</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="secrets-out-of-code" aria-label="Mark #64 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">A secret in the repo is readable by every agent and tool that works in it, so secrets belong in a manager, encrypted store or CI secrets.</p>
@@ -2645,32 +2645,37 @@
       <article class="criterion">
         <header class="crit-head">
           <h3>Clear ownership</h3>
-          <span class="crit-counts"><span class="mini s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>1<span class="sr"> Not yet</span></span></span>
+          <span class="crit-counts"><span class="mini s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>1<span class="sr"> Pass</span></span></span>
         </header>
         <ol class="checks">
-          <li class="check s-fail" data-check="65" data-check-id="code-owners" data-status="fail" data-method="script" id="check-65">
-            <span class="pill s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>Not yet</span>
+        </ol>
+        <details class="collapsed-bucket">
+          <summary>Hidden by default · 1 passed</summary>
+          <ol class="checks">
+          <li class="check s-pass" data-check="65" data-check-id="code-owners" data-status="pass" data-method="script" id="check-65">
+            <span class="pill s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</span>
             <div class="check-main">
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#65</span>
-                <h4>Human code ownership is declared</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add one .github/CODEOWNERS file with a default owner." aria-label="Effort S: &lt;1h — Add one .github/CODEOWNERS file with a default owner.">S</span>
-                <button type="button" class="skip-action skip-mark" data-skip-mark="code-owners" aria-label="Mark #65 as does not apply">Doesn't apply</button>
+                <h4>Human code ownership is declared</h4>
+                
               </div>
               <p class="why">Every piece of code needs a human owner who can explain, modify and fix what an agent changed there.</p>
-              <p class="evidence">code_review.ownership.file: null and no OWNERS files — no declared code owners.</p>
+              <p class="evidence">.github/CODEOWNERS: has_catch_all: true, coverage_percent: 100 of 314 tracked files.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: code_review.ownership.file, code_review.ownership.has_catch_all, code_review.ownership.coverage_percent, code_review.ownership.owners_files, code_review.ownership.unowned_sample, code_review.ownership.alternatives, code_review.ownership.invalid_lines</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>code_review.ownership.file: null and no OWNERS files — no declared code owners.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Fail based on: code_review.ownership.file: null and no OWNERS files — no declared code owners.</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>.github/CODEOWNERS: has_catch_all: true, coverage_percent: 100 of 314 tracked files.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: .github/CODEOWNERS: has_catch_all: true, coverage_percent: 100 of 314 tracked files.</dd></div>
                 </dl>
               </details>
-              <div class="fix"><span class="fix-label">Remediation</span><p>Add a CODEOWNERS file with a <code>*</code> default owner; if ownership is managed at the org level, override to Partial with that justification.</p><button type="button" class="fix-copy" data-copy="Add a CODEOWNERS file with a `*` default owner; if ownership is managed at the org level, override to Partial with that justification." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+              
             </div>
           </li>
-        </ol>
+          </ol>
+        </details>
       </article>
       <article class="criterion">
         <header class="crit-head">
@@ -2741,7 +2746,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#68</span>
-                <h4>SAST runs in CI and blocks merges</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add CodeQL workflow for JavaScript on pull_request, then require it." aria-label="Effort S: &lt;1h — Add CodeQL workflow for JavaScript on pull_request, then require it.">S</span>
+                <h4>SAST runs in CI and blocks merges</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — One new CI workflow (e.g. CodeQL) following existing .github/workflows patterns." aria-label="Effort S: &lt;1h — One new CI workflow (e.g. CodeQL) following existing .github/workflows patterns.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="sast" aria-label="Mark #68 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Agents reproduce insecure patterns such as SQL injection from their training data, so SAST should block merges on critical findings.</p>
@@ -2763,7 +2768,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#70</span>
-                <h4>Dependency audit runs automatically</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add npm audit step to the existing CI; dependency-review-action already exists." aria-label="Effort S: &lt;1h — Add npm audit step to the existing CI; dependency-review-action already exists.">S</span>
+                <h4>Dependency audit runs automatically</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add an `npm audit` step to existing CI; dependency-review already runs." aria-label="Effort S: &lt;1h — Add an `npm audit` step to existing CI; dependency-review already runs.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="dependency-audit" aria-label="Mark #70 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">AI-generated code often introduces unfamiliar or fabricated dependencies, which an automatic dependency audit catches.</p>
@@ -2820,17 +2825,17 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#71</span>
-                <h4>Least-privilege workflows</h4><span class="effort-size" tabindex="0" data-tip="half-day — 6 third-party actions to pin across the workflows under .github/workflows/; Dependabot is configured to keep them updated." aria-label="Effort M: half-day — 6 third-party actions to pin across the workflows under .github/workflows/; Dependabot is configured to keep them updated.">M</span>
+                <h4>Least-privilege workflows</h4><span class="effort-size" tabindex="0" data-tip="half-day — 6 third-party actions are tag-pinned (e.g. issue-triage.yml:101); Dependabot already tracks github-actions." aria-label="Effort M: half-day — 6 third-party actions are tag-pinned (e.g. issue-triage.yml:101); Dependabot already tracks github-actions.">M</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="least-privilege-workflows" aria-label="Mark #71 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">An agent running in CI can do whatever the workflow token allows, so tokens start read-only and third-party actions are pinned to a SHA.</p>
-              <p class="evidence">6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.</p>
+              <p class="evidence">6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:101 anthropics/claude-code-action@v1.0.290.</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: safe-passage.workflows.files</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: 6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:101 anthropics/claude-code-action@v1.0.290.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: 6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:101 anthropics/claude-code-action@v1.0.290.</dd></div>
                 </dl>
               </details>
               <div class="fix"><span class="fix-label">Remediation</span><p>Pin third-party actions to a full commit SHA.</p><button type="button" class="fix-copy" data-copy="Pin third-party actions to a full commit SHA." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
@@ -2850,7 +2855,7 @@
               <div class="check-head">
                 <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
                 <span class="check-num">#74</span>
-                <h4>Agent sandbox boundaries</h4><span class="effort-size" tabindex="0" data-tip="1-2d — Sandbox and network rules are docs-only for claude-code and cursor; need settings per harness." aria-label="Effort L: 1-2d — Sandbox and network rules are docs-only for claude-code and cursor; need settings per harness.">L</span>
+                <h4>Agent sandbox boundaries</h4><span class="effort-size" tabindex="0" data-tip="1-2d — Docs describe a sandbox but claude-code and cursor have no config backing it; needs settings and egress rules per harness." aria-label="Effort L: 1-2d — Docs describe a sandbox but claude-code and cursor have no config backing it; needs settings and egress rules per harness.">L</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="agent-sandbox" aria-label="Mark #74 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Instructions alone don't stop an agent, so a sandbox should limit its network egress and keep production credentials out of reach.</p>
@@ -2962,7 +2967,7 @@
           <p>Work can be delegated</p>
         </div>
         <div class="phase-score">
-          <span class="phase-pct">85%</span>
+          <span class="phase-pct">90%</span>
           <span class="phase-sub">13 checks</span>
         </div>
       </header>
@@ -3106,7 +3111,7 @@
       <article class="criterion">
         <header class="crit-head">
           <h3>Consistent review gate</h3>
-          <span class="crit-counts"><span class="mini s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>2<span class="sr"> Pass</span></span><span class="mini s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>1<span class="sr"> Partial</span></span><span class="mini s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>1<span class="sr"> Not yet</span></span></span>
+          <span class="crit-counts"><span class="mini s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>3<span class="sr"> Pass</span></span><span class="mini s-fail"><svg class="ico" aria-hidden="true"><use href="#i-fail"/></svg>1<span class="sr"> Not yet</span></span></span>
         </header>
         <ol class="checks">
           <li class="check s-fail" data-check="83" data-check-id="multi-dimension-review" data-status="fail" data-method="hybrid" id="check-83">
@@ -3115,7 +3120,7 @@
               <div class="check-head">
                 <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
                 <span class="check-num">#83</span>
-                <h4>Reviews cover multiple dimensions</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add review dimensions to AGENTS.md; no review_dimensions found." aria-label="Effort S: &lt;1h — Add review dimensions to AGENTS.md; no review_dimensions found.">S</span>
+                <h4>Reviews cover multiple dimensions</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — Add review instructions naming at least two angles to the existing AI review setup." aria-label="Effort S: &lt;1h — Add review instructions naming at least two angles to the existing AI review setup.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="multi-dimension-review" aria-label="Mark #83 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">A single &quot;review this PR&quot; pass misses whole classes of issues that separate security, architecture and testability passes catch.</p>
@@ -3131,31 +3136,9 @@
               <div class="fix"><span class="fix-label">Remediation</span><p>Add review instructions (e.g. CodeRabbit path_instructions) that name at least two angles: security, architecture, testability, conventions.</p><button type="button" class="fix-copy" data-copy="Add review instructions (e.g. CodeRabbit path_instructions) that name at least two angles: security, architecture, testability, conventions." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
             </div>
           </li>
-          <li class="check s-partial" data-check="84" data-check-id="human-review" data-status="partial" data-method="hybrid" id="check-84">
-            <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span>
-            <div class="check-main">
-              <div class="check-head">
-                <span class="method hybrid" title="How this check was scored"><span class="method-sparkle" aria-hidden="true">✨</span>Script + AI</span>
-                <span class="check-num">#84</span>
-                <h4>Human review stays in the loop</h4><span class="effort-size" tabindex="0" data-tip="half-day — Ruleset requires 0 approvals; needs admin change plus an AGENTS.md line." aria-label="Effort M: half-day — Ruleset requires 0 approvals; needs admin change plus an AGENTS.md line.">M</span>
-                <button type="button" class="skip-action skip-mark" data-skip-mark="human-review" aria-label="Mark #84 as does not apply">Doesn't apply</button>
-              </div>
-              <p class="why">AI review catches patterns, but humans catch intent mismatches and business logic errors, so both are needed.</p>
-              <p class="evidence">github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.</p>
-              <details class="how-scored">
-                <summary>Show what we checked</summary>
-                <dl class="facets">
-                  <div class="facet"><dt>Checked</dt><dd>Inputs: online.status, online.reviews.approving_review_count, online.reviews.code_owner_reviews</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.</dd></div>
-                </dl>
-              </details>
-              <div class="fix"><span class="fix-label">Remediation</span><p>Require at least one approving human review on main, and say in AGENTS.md that AI review augments it.</p><button type="button" class="fix-copy" data-copy="Require at least one approving human review on main, and say in AGENTS.md that AI review augments it." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-            </div>
-          </li>
         </ol>
         <details class="collapsed-bucket">
-          <summary>Hidden by default · 2 passed</summary>
+          <summary>Hidden by default · 3 passed</summary>
           <ol class="checks">
           <li class="check s-pass" data-check="81" data-check-id="ai-code-review" data-status="pass" data-method="script" id="check-81">
             <span class="pill s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</span>
@@ -3196,6 +3179,28 @@
                   <div class="facet"><dt>Checked</dt><dd>Inputs: answers.ai_review, answers.ai_review_model, code_review.ai_review_inferred.model_separation, code_review.ai_review_inferred.model_evidence</dd></div>
                   <div class="facet"><dt>Found</dt><dd>answers.ai_review_model: &quot;different-model&quot; (config).</dd></div>
                   <div class="facet"><dt>Verdict</dt><dd>Pass based on: answers.ai_review_model: &quot;different-model&quot; (config).</dd></div>
+                </dl>
+              </details>
+              
+            </div>
+          </li>
+          <li class="check s-pass" data-check="84" data-check-id="human-review" data-status="pass" data-method="script" id="check-84">
+            <span class="pill s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</span>
+            <div class="check-main">
+              <div class="check-head">
+                <span class="method script" title="How this check was scored">Script</span>
+                <span class="check-num">#84</span>
+                <h4>Human review stays in the loop</h4>
+                
+              </div>
+              <p class="why">AI review catches patterns, but humans catch intent mismatches and business logic errors, so both are needed.</p>
+              <p class="evidence">github rulesets require 1 approving review(s) on main, including code owners; classic branch protection unreadable.</p>
+              <details class="how-scored">
+                <summary>Show what we checked</summary>
+                <dl class="facets">
+                  <div class="facet"><dt>Checked</dt><dd>Inputs: online.status, online.reviews.approving_review_count, online.reviews.code_owner_reviews</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>github rulesets require 1 approving review(s) on main, including code owners; classic branch protection unreadable.</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: github rulesets require 1 approving review(s) on main, including code owners; classic branch protection unreadable.</dd></div>
                 </dl>
               </details>
               
@@ -3354,7 +3359,7 @@
           <p>The repo keeps improving</p>
         </div>
         <div class="phase-score">
-          <span class="phase-pct">75%</span>
+          <span class="phase-pct">67%</span>
           <span class="phase-sub">7 checks</span>
         </div>
       </header>
@@ -3379,13 +3384,13 @@
                 
               </div>
               <p class="why">Marked agent commits arriving through normal pull requests show the repo is being worked by agents, not just ready for them.</p>
-              <p class="evidence">197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…</p>
+              <p class="evidence">7/14 commits (50%) in the 90 days to 2026-12-04 have agent markers (claude 4, cursor 3). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.yml).</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: momentum.agent_commits, momentum.ci_agents[].agent, momentum.ci_agents[].path, git_history.shallow</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: 197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>7/14 commits (50%) in the 90 days to 2026-12-04 have agent markers (claude 4, cursor 3). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.yml).</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: 7/14 commits (50%) in the 90 days to 2026-12-04 have agent markers (claude 4, cursor 3). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.yml).</dd></div>
                 </dl>
               </details>
               
@@ -3441,7 +3446,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#91</span>
-                <h4>Loop speed tracked</h4><span class="effort-size" tabindex="0" data-tip="1-2d — No test timing or flaky handling; needs a reporter added to the pr-checks workflow." aria-label="Effort L: 1-2d — No test timing or flaky handling; needs a reporter added to the pr-checks workflow.">L</span>
+                <h4>Loop speed tracked</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — CI cache exists; add timing capture and flaky-test handling to pr-checks.yml." aria-label="Effort S: &lt;1h — CI cache exists; add timing capture and flaky-test handling to pr-checks.yml.">S</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="loop-speed-tracked" aria-label="Mark #91 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Builds slow down and tests turn flaky under high change volume unless caching, test timing and flaky-test handling are tracked.</p>
@@ -3471,7 +3476,7 @@
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#93</span>
-                <h4>A way to find test bloat</h4><span class="effort-size" tabindex="0" data-tip="1-2d — 71 test files and no per-test coverage or mutation tool; needs new tooling and a target." aria-label="Effort L: 1-2d — 71 test files and no per-test coverage or mutation tool; needs new tooling and a target.">L</span>
+                <h4>A way to find test bloat</h4><span class="effort-size" tabindex="0" data-tip="1-2d — 71 test files and no mutation or per-test coverage tool; adopting one such as Stryker needs a new dependency." aria-label="Effort L: 1-2d — 71 test files and no mutation or per-test coverage tool; adopting one such as Stryker needs a new dependency.">L</span>
                 <button type="button" class="skip-action skip-mark" data-skip-mark="test-overlap" aria-label="Mark #93 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">Agents add tests readily and rarely remove them, so a command that shows which tests exercise the same code lets people and agents prune the ones that add run time without adding confidence.</p>
@@ -3554,37 +3559,32 @@
       <article class="criterion">
         <header class="crit-head">
           <h3>ARM on a cadence</h3>
-          <span class="crit-counts"><span class="mini s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>1<span class="sr"> Pass</span></span></span>
+          <span class="crit-counts"><span class="mini s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>1<span class="sr"> Partial</span></span></span>
         </header>
         <ol class="checks">
-        </ol>
-        <details class="collapsed-bucket">
-          <summary>Hidden by default · 1 passed</summary>
-          <ol class="checks">
-          <li class="check s-pass" data-check="95" data-check-id="readiness-re-run" data-status="pass" data-method="script" id="check-95">
-            <span class="pill s-pass"><svg class="ico" aria-hidden="true"><use href="#i-pass"/></svg>Pass</span>
+          <li class="check s-partial" data-check="95" data-check-id="readiness-re-run" data-status="partial" data-method="script" id="check-95">
+            <span class="pill s-partial"><svg class="ico" aria-hidden="true"><use href="#i-partial"/></svg>Partial</span>
             <div class="check-main">
               <div class="check-head">
                 <span class="method script" title="How this check was scored">Script</span>
                 <span class="check-num">#95</span>
-                <h4>Readiness re-run regularly</h4>
-                
+                <h4>Readiness re-run regularly</h4><span class="effort-size" tabindex="0" data-tip="&lt;1h — readiness.yml already runs the audit; it only needs a regular cadence and committed history." aria-label="Effort S: &lt;1h — readiness.yml already runs the audit; it only needs a regular cadence and committed history.">S</span>
+                <button type="button" class="skip-action skip-mark" data-skip-mark="readiness-re-run" aria-label="Mark #95 as does not apply">Doesn't apply</button>
               </div>
               <p class="why">A single readiness score says nothing about direction, so the audit runs on a cadence and keeps its results.</p>
-              <p class="evidence">Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions).</p>
+              <p class="evidence">Audit runs in .github/workflows/readiness.yml (schedule/manual); results: docs/ai-native-audit.deterministic.json (1 version), docs/ai-native-audit.json (1 version).</p>
               <details class="how-scored">
                 <summary>Show what we checked</summary>
                 <dl class="facets">
                   <div class="facet"><dt>Checked</dt><dd>Inputs: momentum.readiness_runs.runs, momentum.readiness_runs.results, git_history.shallow</dd></div>
-                  <div class="facet"><dt>Found</dt><dd>Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions).</dd></div>
-                  <div class="facet"><dt>Verdict</dt><dd>Pass based on: Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions).</dd></div>
+                  <div class="facet"><dt>Found</dt><dd>Audit runs in .github/workflows/readiness.yml (schedule/manual); results: docs/ai-native-audit.deterministic.json (1 version), docs/ai-native-audit.json (1 version).</dd></div>
+                  <div class="facet"><dt>Verdict</dt><dd>Partial based on: Audit runs in .github/workflows/readiness.yml (schedule/manual); results: docs/ai-native-audit.deterministic.json (1 version), docs/ai-native-audit.json (1 version).</dd></div>
                 </dl>
               </details>
-              
+              <div class="fix"><span class="fix-label">Remediation</span><p>Commit the audit JSON (docs/ai-native-audit.json) from each run so results can be compared over time.</p><button type="button" class="fix-copy" data-copy="Commit the audit JSON (docs/ai-native-audit.json) from each run so results can be compared over time." aria-label="Copy remediation" title="Copy remediation"><svg class="fix-copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="fix-copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
             </div>
           </li>
-          </ol>
-        </details>
+        </ol>
       </article>
     </section>
 
