@@ -1083,6 +1083,78 @@ export function remoteWorkflowFacts() {
   };
 }
 
+function ciRewrite(provider) {
+  return (text) =>
+    provider === "github-actions"
+      ? withWorkingDirs(text)
+      : provider === "gitlab-ci"
+        ? withGitlabCd(text)
+        : text;
+}
+
+function usableLocalCiPath(p, seen, tracked) {
+  return (
+    !p.startsWith("..") &&
+    !posix.isAbsolute(p) &&
+    !seen.has(p) &&
+    tracked.has(p)
+  );
+}
+
+function expandLocalCiIncludes(
+  from,
+  text,
+  provider,
+  depth,
+  seen,
+  tracked,
+  rewrite,
+  next,
+) {
+  let added = "";
+  for (const ref of ciIncludeRefs(from, text, provider)) {
+    const p = posix.normalize(ref.replace(/^\.?\//, ""));
+    if (!usableLocalCiPath(p, seen, tracked)) continue;
+    seen.add(p);
+    const lines = liveLines(rewrite(readSafe(p) ?? ""));
+    added += lines.map((l) => `\n# expanded include ${p}: ${l}`).join("");
+    next.push({ from: p, text: lines.join("\n"), remote: null, depth });
+  }
+  return added;
+}
+
+function expandRemoteCiIncludes(
+  text,
+  remote,
+  depth,
+  rootPath,
+  seenRemote,
+  rewrite,
+  remoteTexts,
+  next,
+) {
+  let added = "";
+  for (const r of ghRemoteRefs(text, remote)) {
+    const id = r.key ?? r.uses;
+    if (seenRemote.has(id)) continue;
+    seenRemote.add(id);
+    const body = remoteWorkflow(r, depth + 1, rootPath);
+    if (body == null) continue;
+    const lines = liveLines(rewrite(body));
+    added += lines
+      .map((l) => `\n# expanded remote include ${r.uses}: ${l}`)
+      .join("");
+    remoteTexts.push({ file: r.uses, text: body });
+    next.push({
+      from: r.uses,
+      text: lines.join("\n"),
+      remote: r,
+      depth: depth + 1,
+    });
+  }
+  return added;
+}
+
 export function ciText(path, provider) {
   const key = `${provider}:${path}`;
   if (currentContext().ciText.has(key)) return currentContext().ciText.get(key);
@@ -1091,12 +1163,7 @@ export function ciText(path, provider) {
   const seen = new Set([path]);
   const seenRemote = new Set();
   const remoteTexts = [];
-  const rewrite = (text) =>
-    provider === "github-actions"
-      ? withWorkingDirs(text)
-      : provider === "gitlab-ci"
-        ? withGitlabCd(text)
-        : text;
+  const rewrite = ciRewrite(provider);
   let out = rewrite(readSafe(path) ?? "");
   let frontier = [
     { from: path, text: liveLines(out).join("\n"), remote: null, depth: 0 },
@@ -1105,39 +1172,27 @@ export function ciText(path, provider) {
     const next = [];
     for (const { from, text, remote, depth } of frontier) {
       if (!remote)
-        for (const ref of ciIncludeRefs(from, text, provider)) {
-          const p = posix.normalize(ref.replace(/^\.?\//, ""));
-          if (
-            p.startsWith("..") ||
-            posix.isAbsolute(p) ||
-            seen.has(p) ||
-            !tracked.has(p)
-          )
-            continue;
-          seen.add(p);
-          const lines = liveLines(rewrite(readSafe(p) ?? ""));
-          out += lines.map((l) => `\n# expanded include ${p}: ${l}`).join("");
-          next.push({ from: p, text: lines.join("\n"), remote: null, depth });
-        }
+        out += expandLocalCiIncludes(
+          from,
+          text,
+          provider,
+          depth,
+          seen,
+          tracked,
+          rewrite,
+          next,
+        );
       if (provider !== "github-actions") continue;
-      for (const r of ghRemoteRefs(text, remote)) {
-        const id = r.key ?? r.uses;
-        if (seenRemote.has(id)) continue;
-        seenRemote.add(id);
-        const body = remoteWorkflow(r, depth + 1, path);
-        if (body == null) continue;
-        const lines = liveLines(rewrite(body));
-        out += lines
-          .map((l) => `\n# expanded remote include ${r.uses}: ${l}`)
-          .join("");
-        remoteTexts.push({ file: r.uses, text: body });
-        next.push({
-          from: r.uses,
-          text: lines.join("\n"),
-          remote: r,
-          depth: depth + 1,
-        });
-      }
+      out += expandRemoteCiIncludes(
+        text,
+        remote,
+        depth,
+        path,
+        seenRemote,
+        rewrite,
+        remoteTexts,
+        next,
+      );
     }
     frontier = next;
   }
