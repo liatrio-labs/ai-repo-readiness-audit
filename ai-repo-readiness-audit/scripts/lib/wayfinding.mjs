@@ -266,52 +266,71 @@ function sampleZones(kept) {
   return out.slice(0, LIMITS.zones);
 }
 
-function noGoZones(agentsName, gen, codeowners) {
-  const zones = new Map();
-  const add = (path, kind) => {
-    const z = zones.get(path) ?? { path, kinds: [], files: 0 };
-    if (!z.kinds.includes(kind)) z.kinds.push(kind);
-    z.files++;
-    zones.set(path, z);
-  };
+function addZone(zones, path, kind) {
+  const z = zones.get(path) ?? { path, kinds: [], files: 0 };
+  if (!z.kinds.includes(kind)) z.kinds.push(kind);
+  z.files++;
+  zones.set(path, z);
+}
+
+function collectSegmentAndLinguistZones(zones, gen) {
   for (const p of trackedFiles()) {
     const hit = !underAny(p, FIXTURE) && segmentZone(p);
-    if (hit) add(hit[0], hit[1]);
+    if (hit) addZone(zones, hit[0], hit[1]);
   }
-  for (const l of gen.linguist) add(zonePath(l.pattern), l.kind);
-  const codeIn = new Map();
-  for (const p of cleanFiles())
-    if (isCode(p)) codeIn.set(dirOf(p), (codeIn.get(dirOf(p)) ?? 0) + 1);
-  const genIn = new Map();
-  for (const p of gen.byHeader)
-    genIn.set(dirOf(p), (genIn.get(dirOf(p)) ?? 0) + 1);
+  for (const l of gen.linguist) addZone(zones, zonePath(l.pattern), l.kind);
+}
+
+function dirCounts(paths, pred) {
+  const m = new Map();
+  for (const p of paths) {
+    if (pred && !pred(p)) continue;
+    m.set(dirOf(p), (m.get(dirOf(p)) ?? 0) + 1);
+  }
+  return m;
+}
+
+function collectGeneratedZones(zones, gen) {
+  const codeIn = dirCounts(cleanFiles(), isCode);
+  const genIn = dirCounts(gen.byHeader);
   for (const p of gen.byHeader) {
     const dir = dirOf(p);
-    add(
-      dir !== "." && genIn.get(dir) === codeIn.get(dir) ? dir : p,
-      "generated",
-    );
+    const path = dir !== "." && genIn.get(dir) === codeIn.get(dir) ? dir : p;
+    addZone(zones, path, "generated");
   }
+}
+
+function collectCodeownersZone(zones, codeowners) {
   const owners = findCodeowners(codeowners, CODEOWNERS_PATHS, (p) =>
     trackedFiles().includes(p),
   )?.path;
-  const specific = owners
-    ? parseCodeowners(readSafe(owners) ?? "").filter(
-        (r) => r.owners.length && !CATCH_ALL.has(r.pattern),
-      )
-    : [];
-  if (specific.length)
-    zones.set(owners, {
-      path: owners,
-      kinds: ["codeowners"],
-      files: specific.length,
-    });
+  if (!owners) return;
+  const specific = parseCodeowners(readSafe(owners) ?? "").filter(
+    (r) => r.owners.length && !CATCH_ALL.has(r.pattern),
+  );
+  if (!specific.length) return;
+  zones.set(owners, {
+    path: owners,
+    kinds: ["codeowners"],
+    files: specific.length,
+  });
+}
 
+function keepRootZones(zones) {
   const all = [...zones.values()];
-  const kept = all.filter(
+  return all.filter(
     (z) => !all.some((o) => o !== z && z.path.startsWith(`${o.path}/`)),
   );
+}
 
+function zoneMentioned(z, agentsName, text, section, sectionText) {
+  if (!agentsName) return false;
+  if (mentions(text, z.path)) return true;
+  if (z.kinds.includes("codeowners") && /CODEOWNERS/.test(text)) return true;
+  return z.kinds.some((k) => section && KIND_WORDS[k].test(sectionText));
+}
+
+function annotateKeptZones(kept, agentsName) {
   const text = agentsName ? (readSafe(agentsName) ?? "") : "";
   const section = agentsName ? sectionUnder(text, BOUNDARY_HEADING_RE) : null;
   const sectionText = section ? section.body.join("\n") : "";
@@ -320,37 +339,51 @@ function noGoZones(agentsName, gen, codeowners) {
     z.blocked_by = Object.keys(blocks).filter((f) =>
       blocks[f].some((p) => patternCovers(p, z.path)),
     );
-    z.mentioned =
-      Boolean(agentsName) &&
-      (mentions(text, z.path) ||
-        (z.kinds.includes("codeowners") && /CODEOWNERS/.test(text)) ||
-        z.kinds.some((k) => section && KIND_WORDS[k].test(sectionText)));
+    z.mentioned = zoneMentioned(z, agentsName, text, section, sectionText);
   }
+  return { section, blocks };
+}
+
+function zoneCoverage(kept) {
+  return [
+    ...kept
+      .reduce((m, x) => {
+        const key = JSON.stringify([
+          x.blocked_by,
+          x.mentioned,
+          x.kinds.includes("codeowners"),
+        ]);
+        const g = m.get(key) ?? {
+          blocked_by: x.blocked_by,
+          mentioned: x.mentioned,
+          kinds: x.kinds,
+          count: 0,
+        };
+        g.count++;
+        return m.set(key, g);
+      }, new Map())
+      .values(),
+  ];
+}
+
+function boundariesSection(section) {
+  return section
+    ? { line: section.line, heading: section.heading.slice(0, 80) }
+    : null;
+}
+
+function noGoZones(agentsName, gen, codeowners) {
+  const zones = new Map();
+  collectSegmentAndLinguistZones(zones, gen);
+  collectGeneratedZones(zones, gen);
+  collectCodeownersZone(zones, codeowners);
+  const kept = keepRootZones(zones);
+  const { section, blocks } = annotateKeptZones(kept, agentsName);
   return {
     agents_md: agentsName ?? null,
-    boundaries_section: section
-      ? { line: section.line, heading: section.heading.slice(0, 80) }
-      : null,
+    boundaries_section: boundariesSection(section),
     block_files: Object.keys(blocks),
-    coverage: [
-      ...kept
-        .reduce((m, x) => {
-          const key = JSON.stringify([
-            x.blocked_by,
-            x.mentioned,
-            x.kinds.includes("codeowners"),
-          ]);
-          const g = m.get(key) ?? {
-            blocked_by: x.blocked_by,
-            mentioned: x.mentioned,
-            kinds: x.kinds,
-            count: 0,
-          };
-          g.count++;
-          return m.set(key, g);
-        }, new Map())
-        .values(),
-    ],
+    coverage: zoneCoverage(kept),
     zone_count: kept.length,
     mentioned_count: kept.filter((z) => z.mentioned).length,
     zones: sampleZones(kept),
