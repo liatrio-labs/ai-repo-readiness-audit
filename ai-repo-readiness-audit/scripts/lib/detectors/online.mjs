@@ -201,109 +201,81 @@ export function compareJobs(contexts, allJobs) {
   };
 }
 
-function github({ host, owner, repo }) {
-  if (!SAFE_NAME.test(owner) || !SAFE_NAME.test(repo))
-    return unverifiable("owner or repo name has unexpected characters");
-  const hostArgs = host === "github.com" ? [] : ["--hostname", host];
-  if (!SAFE_NAME.test(host))
-    return unverifiable("host name has unexpected characters");
-  // No `gh auth status` pre-check: a token in GH_TOKEN, or one a proxy
-  // injects, can work while `auth status` says otherwise. The first read decides.
-  const api = (path) => run("gh", ["api", ...hostArgs, path]);
-  const meta = api(`repos/${owner}/${repo}`);
-  const info = meta.ok ? json(meta.stdout) : null;
-  if (!info?.default_branch)
-    return unverifiable(
-      meta.ok
-        ? "repo response has no default_branch"
-        : firstReadReason("gh", host, meta),
-    );
-  // Secret scanning and push protection (Check secrets-scanning). GitHub sends
-  // security_and_analysis only to admins, so its absence isn't "off".
+function secretScanningFromRepo(info) {
   const sa = info.security_and_analysis;
-  const secret_scanning = sa
-    ? {
-        status: "answered",
-        scanning: sa.secret_scanning?.status === "enabled",
-        push_protection:
-          sa.secret_scanning_push_protection?.status === "enabled",
-      }
-    : unverifiable(
-        "the repo response has no security_and_analysis (it needs admin access)",
-      );
-  const branch = info.default_branch;
-  if (!SAFE_BRANCH.test(branch))
-    return unverifiable("default branch name has unexpected characters", {
-      default_branch: branch,
-      secret_scanning,
-    });
-  const b = encodeURIComponent(branch);
+  if (!sa)
+    return unverifiable(
+      "the repo response has no security_and_analysis (it needs admin access)",
+    );
+  return {
+    status: "answered",
+    scanning: sa.secret_scanning?.status === "enabled",
+    push_protection: sa.secret_scanning_push_protection?.status === "enabled",
+  };
+}
 
-  // Classic protection. A 404 "Branch not protected" is an answer: none.
-  const prot = api(`repos/${owner}/${repo}/branches/${b}/protection`);
-  let classic;
+function classicProtectionContexts(rsc) {
+  if (!rsc) return [];
+  return [
+    ...new Set([
+      ...(rsc.contexts ?? []),
+      ...(rsc.checks ?? []).map((c) => c.context),
+    ]),
+  ];
+}
+
+function classicProtectionFromApi(prot) {
   if (prot.ok) {
     const p = json(prot.stdout) ?? {};
-    const rsc = p.required_status_checks;
     const rpr = p.required_pull_request_reviews;
-    classic = {
+    return {
       status: "answered",
       protected: true,
-      contexts: rsc
-        ? [
-            ...new Set([
-              ...(rsc.contexts ?? []),
-              ...(rsc.checks ?? []).map((c) => c.context),
-            ]),
-          ]
-        : [],
+      contexts: classicProtectionContexts(p.required_status_checks),
       approving_review_count: rpr
         ? (rpr.required_approving_review_count ?? 0)
         : 0,
       code_owner_reviews: Boolean(rpr?.require_code_owner_reviews),
     };
-  } else if (
-    prot.http === 404 &&
-    /not protected/i.test(prot.stderr + prot.stdout)
-  ) {
-    classic = {
+  }
+  if (prot.http === 404 && /not protected/i.test(prot.stderr + prot.stdout)) {
+    return {
       status: "answered",
       protected: false,
       contexts: [],
       approving_review_count: 0,
       code_owner_reviews: false,
     };
-  } else {
-    classic = unverifiable(failReason("gh", prot));
   }
+  return unverifiable(failReason("gh", prot));
+}
 
-  const rules = api(`repos/${owner}/${repo}/rules/branches/${b}`);
-  let rulesets;
+function rulesetsFromApi(rules) {
   const list = rules.ok ? json(rules.stdout) : null;
-  if (Array.isArray(list)) {
-    const checks = list
-      .filter((r) => r.type === "required_status_checks")
-      .flatMap((r) =>
-        (r.parameters?.required_status_checks ?? []).map((c) => c.context),
-      );
-    const prs = list
-      .filter((r) => r.type === "pull_request")
-      .map((r) => r.parameters ?? {});
-    rulesets = {
-      status: "answered",
-      contexts: [...new Set(checks)],
-      approving_review_count: Math.max(
-        0,
-        ...prs.map((p) => p.required_approving_review_count ?? 0),
-      ),
-      code_owner_reviews: prs.some((p) => p.require_code_owner_review),
-    };
-  } else {
-    rulesets = unverifiable(
+  if (!Array.isArray(list))
+    return unverifiable(
       rules.ok ? "rulesets response is not a list" : failReason("gh", rules),
     );
-  }
+  const checks = list
+    .filter((r) => r.type === "required_status_checks")
+    .flatMap((r) =>
+      (r.parameters?.required_status_checks ?? []).map((c) => c.context),
+    );
+  const prs = list
+    .filter((r) => r.type === "pull_request")
+    .map((r) => r.parameters ?? {});
+  return {
+    status: "answered",
+    contexts: [...new Set(checks)],
+    approving_review_count: Math.max(
+      0,
+      ...prs.map((p) => p.required_approving_review_count ?? 0),
+    ),
+    code_owner_reviews: prs.some((p) => p.require_code_owner_review),
+  };
+}
 
+function githubProtectionAnswer(branch, classic, rulesets, secret_scanning) {
   const answered = [classic, rulesets].filter((s) => s.status === "answered");
   if (!answered.length)
     return unverifiable(
@@ -313,8 +285,6 @@ function github({ host, owner, repo }) {
   const contexts = [...new Set(answered.flatMap((s) => s.contexts))];
   return {
     status: "answered",
-    // Classic protection needs admin rights to read; without it only the
-    // rulesets answered, and a missing rule there isn't proof of none.
     complete: classic.status === "answered" && rulesets.status === "answered",
     default_branch: branch,
     classic,
@@ -331,6 +301,38 @@ function github({ host, owner, repo }) {
     },
     secret_scanning,
   };
+}
+
+function github({ host, owner, repo }) {
+  if (!SAFE_NAME.test(owner) || !SAFE_NAME.test(repo))
+    return unverifiable("owner or repo name has unexpected characters");
+  const hostArgs = host === "github.com" ? [] : ["--hostname", host];
+  if (!SAFE_NAME.test(host))
+    return unverifiable("host name has unexpected characters");
+  const api = (path) => run("gh", ["api", ...hostArgs, path]);
+  const meta = api(`repos/${owner}/${repo}`);
+  const info = meta.ok ? json(meta.stdout) : null;
+  if (!info?.default_branch)
+    return unverifiable(
+      meta.ok
+        ? "repo response has no default_branch"
+        : firstReadReason("gh", host, meta),
+    );
+  const secret_scanning = secretScanningFromRepo(info);
+  const branch = info.default_branch;
+  if (!SAFE_BRANCH.test(branch))
+    return unverifiable("default branch name has unexpected characters", {
+      default_branch: branch,
+      secret_scanning,
+    });
+  const b = encodeURIComponent(branch);
+  const classic = classicProtectionFromApi(
+    api(`repos/${owner}/${repo}/branches/${b}/protection`),
+  );
+  const rulesets = rulesetsFromApi(
+    api(`repos/${owner}/${repo}/rules/branches/${b}`),
+  );
+  return githubProtectionAnswer(branch, classic, rulesets, secret_scanning);
 }
 
 // A GitLab project's `glab api` calls. A self-hosted instance takes
