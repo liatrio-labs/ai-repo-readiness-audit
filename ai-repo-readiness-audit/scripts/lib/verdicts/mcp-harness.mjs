@@ -176,6 +176,103 @@ function toolSearchOff(mcp) {
 
 const tier = (n) => (n <= 3 ? "Pass" : n <= 5 ? "Partial" : "Fail");
 
+function docsOnlyLoading(docs, deferring, servers, own) {
+  const docsOnly = !servers.length && !own.length;
+  if (!docsOnly || deferring)
+    return { count: null, docsNote: null, candidate: false };
+  const named = [...new Set(docs.map((l) => l.server).filter(Boolean))];
+  const at = `${docs[0].file}:${docs[0].line}`;
+  return {
+    count: named.length,
+    docsNote: named.length
+      ? `MCP set up only in docs (${at})`
+      : `the docs set up servers the script can't count (${at}); count them by hand`,
+    candidate: true,
+  };
+}
+
+function narrowedServer(s, spec, h, denied) {
+  return filtered(s, spec) || (h === "claude-code" && denied.has(s.name));
+}
+
+function scoreLoadingTarget(mcp, h, denied, notes, unscored) {
+  const spec = MCP_HARNESSES[h];
+  const { servers, off } = activeServers(mcp, h);
+  const own = subagentServers(mcp, h);
+  const docs = docLinesFor(mcp, h);
+  if (!servers.length && !own.length && !docs.length) return null;
+  if (spec.defers === null) {
+    if (spec.why) unscored.push(`${h} (${spec.why})`);
+    return null;
+  }
+  const defeat = h === "claude-code" ? toolSearchOff(mcp) : null;
+  const deferring = spec.defers && !defeat;
+  const loaded = (
+    deferring ? servers.filter((s) => spec.upfront?.(s)) : servers
+  ).filter((s) => !narrowedServer(s, spec, h, denied));
+  const docsLoad = docsOnlyLoading(docs, deferring, servers, own);
+  if (off) notes.push(`${h}: ${off} switched-off server(s) don't count`);
+  if (h === "copilot")
+    notes.push(
+      "copilot: GPT models in VS Code defer only with github.copilot.chat.responsesApi.toolSearchTool.enabled",
+    );
+  return {
+    candidate: docsLoad.candidate,
+    per: {
+      h,
+      spec,
+      deferring,
+      defeat,
+      loaded,
+      count: docsLoad.count ?? loaded.length,
+      total: servers.length,
+      docsNote: docsLoad.docsNote,
+    },
+  };
+}
+
+function emptyMcpLoadingVerdict(mcp, targets, notes, candidate) {
+  const why =
+    mcp.settings_files.length || mcp.agent_configs.length
+      ? `No MCP servers for the targeted harnesses (${list(targets)})`
+      : "No MCP config in the repo and no MCP setup in AGENTS.md or the docs";
+  const v = verdict(
+    "N/A",
+    `${why}${notes.length ? `; ${notes.join("; ")}` : ""}.`,
+  );
+  return candidate ? { ...v, confidence: "candidate" } : v;
+}
+
+function loadingSays(p) {
+  const names = p.loaded.length
+    ? ` (${list(
+        p.loaded.map((s) => s.name),
+        3,
+      )})`
+    : "";
+  if (p.deferring)
+    return `${p.h} defers MCP tools; ${p.count} of ${p.total} server(s) load upfront${names}`;
+  if (p.docsNote) return `${p.h}: ${p.docsNote}`;
+  return `${p.h} loads ${p.count} server(s) upfront${names}${p.defeat ? ` (${p.defeat})` : ""}`;
+}
+
+function loadingFix(p) {
+  if (p.defeat)
+    return `Drop ${p.defeat.includes("denies") ? "the ToolSearch deny rule" : "ENABLE_TOOL_SEARCH=false"} so Claude Code defers MCP tools`;
+  if (p.deferring)
+    return `Remove ${p.spec.upfrontKey} from ${list(
+      p.loaded.map((s) => s.name),
+      3,
+    )} so ${p.h} defers their tools`;
+  if (p.h === "windsurf")
+    return "Windsurf loads every tool of every enabled server: set disabled: true on servers your workflows don't need";
+  return `Cut ${p.h}'s always-loaded servers to 3: filter their tools (includeTools/excludeTools) or define them in the subagents that use them`;
+}
+
+function maybeCandidate(v, candidate) {
+  return candidate ? { ...v, confidence: "candidate" } : v;
+}
+
 export function scoreMcpLoading(mcp, harnesses, suggested) {
   const targets = targetsOf(harnesses, suggested);
   const denied = claudeDenied(mcp);
@@ -187,101 +284,28 @@ export function scoreMcpLoading(mcp, harnesses, suggested) {
   const per = [];
   let candidate = broken.length > 0;
   for (const h of targets) {
-    const spec = MCP_HARNESSES[h];
-    const { servers, off } = activeServers(mcp, h);
-    const own = subagentServers(mcp, h);
-    const docs = docLinesFor(mcp, h);
-    if (!servers.length && !own.length && !docs.length) continue;
-    if (spec.defers === null) {
-      if (spec.why) unscored.push(`${h} (${spec.why})`);
-      continue;
-    }
-    const defeat = h === "claude-code" ? toolSearchOff(mcp) : null;
-    const deferring = spec.defers && !defeat;
-    const narrowed = (s) =>
-      filtered(s, spec) || (h === "claude-code" && denied.has(s.name));
-    const loaded = (
-      deferring ? servers.filter((s) => spec.upfront?.(s)) : servers
-    ).filter((s) => !narrowed(s));
-    let count = loaded.length;
-    const docsOnly = !servers.length && !own.length;
-    let docsNote = null;
-    if (docsOnly && !deferring) {
-      const named = [...new Set(docs.map((l) => l.server).filter(Boolean))];
-      count = named.length;
-      candidate = true;
-      const at = `${docs[0].file}:${docs[0].line}`;
-      docsNote = named.length
-        ? `MCP set up only in docs (${at})`
-        : `the docs set up servers the script can't count (${at}); count them by hand`;
-    }
-    if (off) notes.push(`${h}: ${off} switched-off server(s) don't count`);
-    if (h === "copilot")
-      notes.push(
-        "copilot: GPT models in VS Code defer only with github.copilot.chat.responsesApi.toolSearchTool.enabled",
-      );
-    per.push({
-      h,
-      spec,
-      deferring,
-      defeat,
-      loaded,
-      count,
-      total: servers.length,
-      docsNote,
-    });
+    const row = scoreLoadingTarget(mcp, h, denied, notes, unscored);
+    if (!row) continue;
+    if (row.candidate) candidate = true;
+    per.push(row.per);
   }
   if (broken.length)
     notes.push(`could not parse ${list(broken, 2)}; count its servers by hand`);
   if (unscored.length) notes.push(`not scored: ${list(unscored)}`);
-  if (!per.length) {
-    const why =
-      mcp.settings_files.length || mcp.agent_configs.length
-        ? `No MCP servers for the targeted harnesses (${list(targets)})`
-        : "No MCP config in the repo and no MCP setup in AGENTS.md or the docs";
-    const v = verdict(
-      "N/A",
-      `${why}${notes.length ? `; ${notes.join("; ")}` : ""}.`,
-    );
-    return candidate ? { ...v, confidence: "candidate" } : v;
-  }
+  if (!per.length)
+    return emptyMcpLoadingVerdict(mcp, targets, notes, candidate);
 
-  const says = (p) => {
-    const names = p.loaded.length
-      ? ` (${list(
-          p.loaded.map((s) => s.name),
-          3,
-        )})`
-      : "";
-    if (p.deferring)
-      return `${p.h} defers MCP tools; ${p.count} of ${p.total} server(s) load upfront${names}`;
-    if (p.docsNote) return `${p.h}: ${p.docsNote}`;
-    return `${p.h} loads ${p.count} server(s) upfront${names}${p.defeat ? ` (${p.defeat})` : ""}`;
-  };
-  const fix = (p) => {
-    if (p.defeat)
-      return `Drop ${p.defeat.includes("denies") ? "the ToolSearch deny rule" : "ENABLE_TOOL_SEARCH=false"} so Claude Code defers MCP tools`;
-    if (p.deferring)
-      return `Remove ${p.spec.upfrontKey} from ${list(
-        p.loaded.map((s) => s.name),
-        3,
-      )} so ${p.h} defers their tools`;
-    if (p.h === "windsurf")
-      return "Windsurf loads every tool of every enabled server: set disabled: true on servers your workflows don't need";
-    return `Cut ${p.h}'s always-loaded servers to 3: filter their tools (includeTools/excludeTools) or define them in the subagents that use them`;
-  };
   const status = per.reduce(
     (w, p) => (RANK[tier(p.count)] > RANK[w] ? tier(p.count) : w),
     "Pass",
   );
-  const evidence = [...per.map(says), ...notes].join("; ") + ".";
+  const evidence = [...per.map(loadingSays), ...notes].join("; ") + ".";
   const remediation =
     per
       .filter((p) => tier(p.count) !== "Pass")
-      .map(fix)
+      .map(loadingFix)
       .join("; ") + ".";
-  const v = verdict(status, evidence, remediation);
-  return candidate ? { ...v, confidence: "candidate" } : v;
+  return maybeCandidate(verdict(status, evidence, remediation), candidate);
 }
 
 export function scoreMcpScoping(mcp, harnesses, suggested) {
