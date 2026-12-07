@@ -810,6 +810,97 @@ const CIRCLE_IGNORE_ALL_RE =
 const REGEX_REF_RE = /^\/.*\/$/;
 const CIRCLE_REGEX_ONLY_RE =
   /\bbranches\s*:\s*(?:\n\s*only\s*:|\{\s*only\s*:)\s*(?:\n\s*-\s*)?["']?\//;
+
+function gitlabPushBranchLimited(blocks, itemsUnder, shaky) {
+  const byKey = new Map(blocks.map((x) => [x.key, x]));
+  const workflow = byKey.get("workflow");
+  if (workflow && BRANCH_RULE_RE.test(workflow.lines.join("\n")))
+    return { limited: true, uncertain: false };
+  let unresolved = false;
+  const hasFilter = (j) =>
+    j.lines.some((l) => /^\s+(?:only|except|rules)\s*:/.test(l));
+  const ownLimit = (j) => {
+    const rules = gitlabList(j.lines, "rules");
+    if (rules) {
+      const runs = rulesOnFeaturePush(rules);
+      if (runs === null) unresolved = true;
+      return runs === false;
+    }
+    const only = gitlabRefs(j.lines, "only");
+    if (only?.keys.some((k) => k === "variables" || k === "kubernetes"))
+      unresolved = true;
+    const names = only?.refs ?? [];
+    if (names.some((x) => REGEX_REF_RE.test(x))) unresolved = true;
+    if (
+      gitlabRefs(j.lines, "except")?.refs?.some((x) =>
+        ONLY_PUSH_KEYWORDS.has(x),
+      )
+    )
+      return true;
+    if (BRANCH_RULE_RE.test(j.lines.join("\n"))) return true;
+    return names.length > 0 && !names.some((x) => ONLY_PUSH_KEYWORDS.has(x));
+  };
+  const limited = (j, depth = 0) => {
+    if (hasFilter(j)) return ownLimit(j);
+    if (depth >= 3) return false;
+    const parents = itemsUnder("extends", j.lines)
+      .map((n) => {
+        const t = byKey.get(n);
+        if (!t) unresolved = true;
+        return t;
+      })
+      .filter(Boolean)
+      .reverse();
+    const from = parents.find(
+      (t) => hasFilter(t) || itemsUnder("extends", t.lines).length,
+    );
+    return from ? limited(from, depth + 1) : false;
+  };
+  const jobs = blocks.filter(
+    (x) => !GITLAB_GLOBAL_KEYS.has(x.key) && !x.key.startsWith("."),
+  );
+  const result = jobs.length > 0 && jobs.every((j) => limited(j));
+  return {
+    limited: result,
+    uncertain: shaky || unresolved || byKey.has("include"),
+  };
+}
+
+function circleciPushBranchLimited(blocks, indent, shaky) {
+  const wf = blocks.find((x) => x.key === "workflows");
+  if (!wf) return { limited: false, uncertain: shaky };
+  const items = wf.lines.flatMap((l, i) =>
+    /^\s*-\s*[\w./-]+\s*:?\s*$/.test(l) ? [i] : [],
+  );
+  const top = Math.min(...items.map((i) => indent(wf.lines[i])));
+  const entries = items.filter((i) => indent(wf.lines[i]) === top);
+  const text = (k) =>
+    wf.lines.slice(entries[k], entries[k + 1] ?? wf.lines.length).join("\n");
+  const regexOnly = entries.some((_, k) => CIRCLE_REGEX_ONLY_RE.test(text(k)));
+  const limitedEntry = (k) =>
+    CIRCLE_BRANCH_FILTER_RE.test(text(k)) || CIRCLE_IGNORE_ALL_RE.test(text(k));
+  return {
+    limited: entries.length > 0 && entries.every((_, k) => limitedEntry(k)),
+    uncertain: shaky || regexOnly,
+  };
+}
+
+function azurePushBranchLimited(blocks, itemsUnder) {
+  const block = blocks.find((x) => x.key === "trigger");
+  if (!block) return { limited: false, uncertain: false };
+  const branches = block.lines.findIndex((l) => /^\s+branches\s*:/.test(l));
+  let names;
+  if (branches === -1) names = itemsUnder("trigger", block.lines);
+  else {
+    const end = keyBlockEnd(block.lines, branches);
+    names = itemsUnder("include", block.lines.slice(branches, end));
+  }
+  return {
+    limited: names.length > 0 && !names.includes("*"),
+    uncertain: names.some((x) => REGEX_REF_RE.test(x)),
+  };
+}
+
 export function pushBranchLimited(content, provider) {
   const none = { limited: false, uncertain: false };
   if (!content) return none;
@@ -848,103 +939,12 @@ export function pushBranchLimited(content, provider) {
     content,
   );
   switch (provider) {
-    case "gitlab-ci": {
-      const byKey = new Map(blocks.map((x) => [x.key, x]));
-      const workflow = byKey.get("workflow");
-      if (workflow && BRANCH_RULE_RE.test(workflow.lines.join("\n")))
-        return { limited: true, uncertain: false };
-      let unresolved = false;
-      const hasFilter = (j) =>
-        j.lines.some((l) => /^\s+(?:only|except|rules)\s*:/.test(l));
-      const ownLimit = (j) => {
-        const rules = gitlabList(j.lines, "rules");
-        if (rules) {
-          const runs = rulesOnFeaturePush(rules);
-          if (runs === null) unresolved = true;
-          return runs === false;
-        }
-        const only = gitlabRefs(j.lines, "only");
-        if (only?.keys.some((k) => k === "variables" || k === "kubernetes"))
-          unresolved = true;
-        const names = only?.refs ?? [];
-        if (names.some((x) => REGEX_REF_RE.test(x))) unresolved = true;
-        if (
-          gitlabRefs(j.lines, "except")?.refs?.some((x) =>
-            ONLY_PUSH_KEYWORDS.has(x),
-          )
-        )
-          return true;
-        if (BRANCH_RULE_RE.test(j.lines.join("\n"))) return true;
-        // Of the only: keywords, `branches` and `pushes` run on a feature branch.
-        return (
-          names.length > 0 && !names.some((x) => ONLY_PUSH_KEYWORDS.has(x))
-        );
-      };
-      const limited = (j, depth = 0) => {
-        if (hasFilter(j)) return ownLimit(j);
-        if (depth >= 3) return false;
-        const parents = itemsUnder("extends", j.lines)
-          .map((n) => {
-            const t = byKey.get(n);
-            if (!t) unresolved = true;
-            return t;
-          })
-          .filter(Boolean)
-          .reverse();
-        const from = parents.find(
-          (t) => hasFilter(t) || itemsUnder("extends", t.lines).length,
-        );
-        return from ? limited(from, depth + 1) : false;
-      };
-      const jobs = blocks.filter(
-        (x) => !GITLAB_GLOBAL_KEYS.has(x.key) && !x.key.startsWith("."),
-      );
-      const result = jobs.length > 0 && jobs.every((j) => limited(j));
-      return {
-        limited: result,
-        uncertain: shaky || unresolved || byKey.has("include"),
-      };
-    }
-    case "circleci": {
-      const wf = blocks.find((x) => x.key === "workflows");
-      if (!wf) return { limited: false, uncertain: shaky };
-      const items = wf.lines.flatMap((l, i) =>
-        /^\s*-\s*[\w./-]+\s*:?\s*$/.test(l) ? [i] : [],
-      );
-      const top = Math.min(...items.map((i) => indent(wf.lines[i])));
-      const entries = items.filter((i) => indent(wf.lines[i]) === top);
-      const text = (k) =>
-        wf.lines
-          .slice(entries[k], entries[k + 1] ?? wf.lines.length)
-          .join("\n");
-      const regexOnly = entries.some((_, k) =>
-        CIRCLE_REGEX_ONLY_RE.test(text(k)),
-      );
-      const limitedEntry = (k) =>
-        CIRCLE_BRANCH_FILTER_RE.test(text(k)) ||
-        CIRCLE_IGNORE_ALL_RE.test(text(k));
-      return {
-        limited: entries.length > 0 && entries.every((_, k) => limitedEntry(k)),
-        uncertain: shaky || regexOnly,
-      };
-    }
-    case "azure-pipelines": {
-      // `trigger: [main]`, or `branches: include:` under it, names the
-      // branches that run; `exclude:` alone leaves every other branch running.
-      const block = blocks.find((x) => x.key === "trigger");
-      if (!block) return none;
-      const branches = block.lines.findIndex((l) => /^\s+branches\s*:/.test(l));
-      let names;
-      if (branches === -1) names = itemsUnder("trigger", block.lines);
-      else {
-        const end = keyBlockEnd(block.lines, branches);
-        names = itemsUnder("include", block.lines.slice(branches, end));
-      }
-      return {
-        limited: names.length > 0 && !names.includes("*"),
-        uncertain: names.some((x) => REGEX_REF_RE.test(x)),
-      };
-    }
+    case "gitlab-ci":
+      return gitlabPushBranchLimited(blocks, itemsUnder, shaky);
+    case "circleci":
+      return circleciPushBranchLimited(blocks, indent, shaky);
+    case "azure-pipelines":
+      return azurePushBranchLimited(blocks, itemsUnder);
     case "bitbucket-pipelines":
       return { limited: !/^\s*default\s*:/m.test(content), uncertain: shaky };
     default:
