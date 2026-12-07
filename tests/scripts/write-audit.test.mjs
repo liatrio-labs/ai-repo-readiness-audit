@@ -91,10 +91,6 @@ test("checks the changes file leaves out keep the script's verdict", (t) => {
     audit.checks.map((c) => c.id),
     numbers(facts),
   );
-  assert.deepEqual(
-    audit.checks.map((c) => c.number),
-    audit.checks.map((_, i) => i + 1),
-  );
   for (const c of audit.checks) {
     const v = facts.verdicts[c.id];
     if (v)

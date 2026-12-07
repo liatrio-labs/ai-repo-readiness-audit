@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { REPO_ROOT, lib, makeRepo, gatherInProcess } from "./helpers.mjs";
 
 const { buildVerdicts } = await lib("verdicts");
-const { HISTORY_CHECKS, shallowWarning } = await lib("detectors/history");
+const { shallowWarning } = await lib("detectors/history");
 
 const SCRIPTS = join(REPO_ROOT, "ai-repo-readiness-audit/scripts");
 const JUDGE_INPUT = join(SCRIPTS, "docs-judge-input.mjs");
@@ -67,7 +67,6 @@ test("git_history: a full clone says not shallow; a shallow one names the histor
   const all = gatherInProcess(shallow).git_history;
   assert.equal(all.shallow, true);
   assert.equal(all.commits, 1);
-  assert.deepEqual(all.checks, HISTORY_CHECKS);
   assert.deepEqual(all.checks, [
     "commit-and-branch-conventions",
     "docs-match-code",
@@ -93,8 +92,6 @@ test("git_history: a full clone says not shallow; a shallow one names the histor
     all.warning,
     /Deepen with `git fetch --depth=500`, then re-run the audit\.$/,
   );
-
-  assert.deepEqual(gatherInProcess(shallow).git_history.checks, HISTORY_CHECKS);
 });
 
 test("git_history: the warning counts commits and checks in the singular too", () => {

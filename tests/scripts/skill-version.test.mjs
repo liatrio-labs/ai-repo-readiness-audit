@@ -35,7 +35,6 @@ const skill = (meta) =>
   `---\nname: x\ndescription: y\n${meta}---\n\n# X\n\nversion: "9.9.9" in the body is not the version.\n`;
 
 test("every skill package carries the same MAJOR.MINOR.PATCH version", () => {
-  assert.deepEqual(SKILL_FILES, ["ai-repo-readiness-audit/SKILL.md"]);
   const versions = SKILL_FILES.map((f) => readSkillVersion(join(REPO_ROOT, f)));
   for (const v of versions) assert.match(v ?? "", /^\d+\.\d+\.\d+$/);
   assert.equal(

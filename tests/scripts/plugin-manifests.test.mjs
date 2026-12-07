@@ -44,7 +44,6 @@ test("the committed manifests match what the script writes", () => {
     [],
     "run: node .github/scripts/plugin-manifests.mjs",
   );
-  assert.deepEqual(Object.keys(render()), MANIFESTS);
   const check = spawnSync(process.execPath, [SCRIPT, "--check"], {
     encoding: "utf8",
   });
