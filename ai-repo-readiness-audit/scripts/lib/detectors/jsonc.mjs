@@ -1,10 +1,14 @@
-export function parseJsonc(text) {
-  if (text == null) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    /* fall through */
-  }
+function skipLineComment(text, i) {
+  while (i < text.length && text[i] !== "\n") i++;
+  return i;
+}
+
+function skipBlockComment(text, i) {
+  const end = text.indexOf("*/", i + 2);
+  return end === -1 ? -1 : end + 1;
+}
+
+function stripJsoncComments(text) {
   let out = "";
   let inStr = false;
   for (let i = 0; i < text.length; i++) {
@@ -17,19 +21,31 @@ export function parseJsonc(text) {
       inStr = true;
       out += c;
     } else if (c === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i++;
+      i = skipLineComment(text, i);
       out += "\n";
     } else if (c === "/" && text[i + 1] === "*") {
-      i = text.indexOf("*/", i + 2);
+      i = skipBlockComment(text, i);
       if (i === -1) break;
-      i++;
     } else {
       out += c;
     }
   }
+  return out;
+}
+
+function parseStrippedJsonc(text) {
   try {
-    return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+    return JSON.parse(text.replace(/,(\s*[}\]])/g, "$1"));
   } catch {
     return null;
+  }
+}
+
+export function parseJsonc(text) {
+  if (text == null) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return parseStrippedJsonc(stripJsoncComments(text));
   }
 }
