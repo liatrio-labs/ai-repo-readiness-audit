@@ -857,28 +857,24 @@ export function inlineNpmScripts(text, scripts) {
     .join("\n");
 }
 
-function releases(files, cis) {
-  const scripts = npmScripts();
-  cis = cis.map((w) => ({ ...w, text: inlineNpmScripts(w.text, scripts) }));
-  const detected = defaultBranch();
-  const branches = new Set([
-    "main",
-    "master",
-    "trunk",
-    ...(detected ? [detected] : []),
-  ]);
+function releaseBranchSet(detected) {
+  return new Set(["main", "master", "trunk", ...(detected ? [detected] : [])]);
+}
+
+function workflowReleaseTriggers(w, branches) {
+  if (w.provider === "github-actions")
+    return ghReleaseTriggers(w.text, branches);
+  const ev = extractTriggers(w.text, w.provider).normalized_events;
+  return [
+    ev.includes("tag") && "tag",
+    ev.includes("push") && "push-default",
+  ].filter(Boolean);
+}
+
+function collectReleasePipelines(cis, branches) {
   const pipelines = [];
   for (const w of cis) {
-    let triggers;
-    if (w.provider === "github-actions")
-      triggers = ghReleaseTriggers(w.text, branches);
-    else {
-      const ev = extractTriggers(w.text, w.provider).normalized_events;
-      triggers = [
-        ev.includes("tag") && "tag",
-        ev.includes("push") && "push-default",
-      ].filter(Boolean);
-    }
+    const triggers = workflowReleaseTriggers(w, branches);
     const step = lineOf(w.text, PUBLISH_RE) ?? lineOf(w.text, DEPLOY_RE);
     if (
       triggers.some((t) => t !== "push-default") ||
@@ -891,26 +887,53 @@ function releases(files, cis) {
       });
     }
   }
-  const notes = [];
-  const add = (tool, path, inCi) => {
-    if (!notes.some((n) => n.tool === tool && n.path === path))
-      notes.push({ tool, path, in_ci: inCi });
-  };
+  return pipelines;
+}
+
+function addReleaseNote(notes, tool, path, inCi) {
+  if (!notes.some((n) => n.tool === tool && n.path === path))
+    notes.push({ tool, path, in_ci: inCi });
+}
+
+function collectCiReleaseNotes(cis, notes) {
   for (const w of cis)
     for (const [re, tool] of NOTES_CI)
-      if (re.test(w.text)) add(tool, w.path, true);
+      if (re.test(w.text)) addReleaseNote(notes, tool, w.path, true);
+}
+
+function collectConfigReleaseNotes(files, notes) {
   for (const p of files)
-    for (const [re, tool] of NOTES_CONFIGS) if (re.test(p)) add(tool, p, false);
+    for (const [re, tool] of NOTES_CONFIGS)
+      if (re.test(p)) addReleaseNote(notes, tool, p, false);
+}
+
+function collectPyprojectReleaseNotes(files, notes) {
   for (const p of files.filter((f) => base(f) === "pyproject.toml")) {
     const text = readSmall(p) ?? "";
-    if (/^\[tool\.towncrier\]/m.test(text)) add("towncrier", p, false);
+    if (/^\[tool\.towncrier\]/m.test(text))
+      addReleaseNote(notes, "towncrier", p, false);
     if (/^\[tool\.semantic_release\]/m.test(text))
-      add("python-semantic-release", p, false);
+      addReleaseNote(notes, "python-semantic-release", p, false);
   }
+}
+
+function collectReleaseNotes(files, cis) {
+  const notes = [];
+  collectCiReleaseNotes(cis, notes);
+  collectConfigReleaseNotes(files, notes);
+  collectPyprojectReleaseNotes(files, notes);
+  return notes;
+}
+
+function releases(files, cis) {
+  const scripts = npmScripts();
+  cis = cis.map((w) => ({ ...w, text: inlineNpmScripts(w.text, scripts) }));
+  const detected = defaultBranch();
+  const branches = releaseBranchSet(detected);
   return {
     default_branch: detected,
-    pipelines: pipelines.slice(0, LIMITS.sample),
-    notes_tools: notes.slice(0, LIMITS.sample),
+    pipelines: collectReleasePipelines(cis, branches).slice(0, LIMITS.sample),
+    notes_tools: collectReleaseNotes(files, cis).slice(0, LIMITS.sample),
   };
 }
 
