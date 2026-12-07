@@ -36,8 +36,8 @@ Icon
 
 ### Local reports (Taskfile lint / complexity / duplication output, etc.)
 reports/
-evals/results/
-evals/.cache/
+evals/results
+evals/.cache
 
 ### Specs and plans stay local while you build (check no-committed-specs)
 docs/superpowers/specs/
