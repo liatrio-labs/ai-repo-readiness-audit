@@ -671,24 +671,18 @@ function defaultBranch() {
   }
 }
 
-export function ghReleaseTriggers(content, branches) {
-  const lines = content.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^(?:on|"on"|'on'|true)\s*:/.test(l));
-  if (start === -1) return [];
-  const inline = lines[start]
-    .replace(/^(?:on|"on"|'on'|true)\s*:/, "")
-    .split("#")[0]
-    .trim();
-  if (inline) {
-    const evs = inline
-      .replace(/[[\]"']/g, "")
-      .split(",")
-      .map((s) => s.trim());
-    return [
-      evs.includes("release") && "release",
-      evs.includes("push") && "push-default",
-    ].filter(Boolean);
-  }
+function inlineReleaseTriggers(inline) {
+  const evs = inline
+    .replace(/[[\]"']/g, "")
+    .split(",")
+    .map((s) => s.trim());
+  return [
+    evs.includes("release") && "release",
+    evs.includes("push") && "push-default",
+  ].filter(Boolean);
+}
+
+function onEventBlock(lines, start) {
   const block = [];
   for (
     let i = start + 1;
@@ -698,42 +692,77 @@ export function ghReleaseTriggers(content, branches) {
     if (lines[i].trim() && !lines[i].trim().startsWith("#"))
       block.push(lines[i]);
   }
-  if (!block.length) return [];
+  return block;
+}
+
+function yamlScalarList(value) {
+  return value
+    .replace(/[[\]"']/g, "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function applyPushKv(push, key, value) {
+  if (key === "tags") push.tags = true;
+  if (key === "branches") push.branches = yamlScalarList(value);
+}
+
+function applyPushDetailLine(push, state, t) {
+  const kv = t.match(/^([\w-]+)\s*:\s*(.*)$/);
+  if (kv) {
+    state.key = kv[1];
+    applyPushKv(push, state.key, kv[2]);
+    return;
+  }
+  const item = t.match(/^-\s*["']?([^"'#]+?)["']?\s*(?:#.*)?$/);
+  if (item && state.key === "branches") push.branches.push(item[1]);
+}
+
+function noteTopLevelEvent(out, push, t) {
+  const event = t.match(/^(?:-\s*)?["']?([\w-]+)/)?.[1];
+  if (event === "release") out.add("release");
+  if (event === "push") push.seen = true;
+  return event;
+}
+
+function pushGoesToDefault(push, branches) {
+  if (!push.branches) return !push.tags;
+  return push.branches.some((b) => branches.has(b) || /^\*\*?$/.test(b));
+}
+
+function collectBlockReleaseTriggers(block, branches) {
   const indent = Math.min(...block.map((l) => l.match(/^\s*/)[0].length));
   const out = new Set();
   const push = { seen: false, tags: false, branches: null };
+  const state = { key: null };
   let event = null;
-  let key = null;
   for (const l of block) {
     const t = l.trim();
     if (l.match(/^\s*/)[0].length === indent) {
-      event = t.match(/^(?:-\s*)?["']?([\w-]+)/)?.[1];
-      if (event === "release") out.add("release");
-      if (event === "push") push.seen = true;
+      event = noteTopLevelEvent(out, push, t);
       continue;
     }
     if (event !== "push") continue;
-    const kv = t.match(/^([\w-]+)\s*:\s*(.*)$/);
-    if (kv) {
-      key = kv[1];
-      if (key === "tags") push.tags = true;
-      if (key === "branches")
-        push.branches = kv[2]
-          .replace(/[[\]"']/g, "")
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean);
-      continue;
-    }
-    const item = t.match(/^-\s*["']?([^"'#]+?)["']?\s*(?:#.*)?$/);
-    if (item && key === "branches") push.branches.push(item[1]);
+    applyPushDetailLine(push, state, t);
   }
   if (push.tags) out.add("tag");
-  const toDefault = push.branches
-    ? push.branches.some((b) => branches.has(b) || /^\*\*?$/.test(b))
-    : !push.tags;
-  if (push.seen && toDefault) out.add("push-default");
+  if (push.seen && pushGoesToDefault(push, branches)) out.add("push-default");
   return [...out];
+}
+
+export function ghReleaseTriggers(content, branches) {
+  const lines = content.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^(?:on|"on"|'on'|true)\s*:/.test(l));
+  if (start === -1) return [];
+  const inline = lines[start]
+    .replace(/^(?:on|"on"|'on'|true)\s*:/, "")
+    .split("#")[0]
+    .trim();
+  if (inline) return inlineReleaseTriggers(inline);
+  const block = onEventBlock(lines, start);
+  if (!block.length) return [];
+  return collectBlockReleaseTriggers(block, branches);
 }
 
 const PUBLISH_RE = new RegExp(
