@@ -79,26 +79,38 @@ const describeMonorepo = (m) =>
 const fromConfig = (facts, key) =>
   facts.answer_sources?.[key] === "config" ? " (from config)" : "";
 
-export function buildDeterministicReport(
-  facts,
-  { includeCandidates = false } = {},
-) {
-  const answers = facts.answers ?? { harnesses: null, monorepo: null };
+const STATUS_COUNT_KEYS = [
+  ["pass", "Pass"],
+  ["partial", "Partial"],
+  ["fail", "Fail"],
+  ["na", "N/A"],
+];
+
+function statusCounts(list) {
+  return Object.fromEntries(
+    STATUS_COUNT_KEYS.map(([k, s]) => [
+      k,
+      list.filter((c) => c.status === s).length,
+    ]),
+  );
+}
+
+function skipOfId(facts, skips, id) {
+  if (!skips.has(id)) return null;
+  return (
+    facts.verdicts?.[id]?.skip ?? {
+      reason: facts.config.skips[id].reason,
+    }
+  );
+}
+
+function partitionChecks(facts, includeCandidates, skips) {
   const checks = [];
   const notEvaluated = [];
-  const config = appliedConfig(facts);
-  const skips = new Set(config?.skips_applied ?? []);
-  const skipOf = (id) =>
-    skips.has(id)
-      ? (facts.verdicts?.[id]?.skip ?? {
-          reason: facts.config.skips[id].reason,
-        })
-      : null;
-
-  const ids = CHECK_IDS;
-  for (const id of ids) {
+  for (const id of CHECK_IDS) {
     const row = rowOf(id);
     const v = facts.verdicts?.[id];
+    const skip = skipOfId(facts, skips, id);
     if (v && v.confidence === "final") {
       const check = enrichCheck({
         ...row,
@@ -108,7 +120,6 @@ export function buildDeterministicReport(
         method: "script",
         inputs: v.inputs,
       });
-      const skip = skipOf(id);
       if (skip) check.skip = skip;
       checks.push(check);
       continue;
@@ -121,42 +132,107 @@ export function buildDeterministicReport(
         remediation: v.remediation,
       };
     }
-    const skip = skipOf(id);
     if (skip) entry.skip = skip;
     notEvaluated.push(entry);
   }
+  return { checks, notEvaluated };
+}
 
-  const counts = (list) =>
-    Object.fromEntries(
-      [
-        ["pass", "Pass"],
-        ["partial", "Partial"],
-        ["fail", "Fail"],
-        ["na", "N/A"],
-      ].map(([k, s]) => [k, list.filter((c) => c.status === s).length]),
-    );
-  const counted = checks.filter((c) => !c.skip);
-  const byReason = Object.fromEntries(
+function reasonCounts(notEvaluated) {
+  return Object.fromEntries(
     NOT_EVALUATED_REASONS.map((r) => [
       r,
       notEvaluated.filter((s) => s.reason === r).length,
     ]),
   );
+}
+
+function skippedConfigText(nSkipped, config) {
+  if (!nSkipped) return "";
+  const label =
+    nSkipped === 1 ? "1 evaluated check" : `${nSkipped} evaluated checks`;
+  return `${label} skipped by ${config.path} and left out of these counts. `;
+}
+
+function mismatchNarrative(mismatches) {
+  if (!mismatches.length) return "";
+  const label =
+    mismatches.length === 1
+      ? "1 answer doesn't"
+      : `${mismatches.length} answers don't`;
+  return `${label} match the scan: ${mismatches.map((d) => d.key).join(", ")}. `;
+}
+
+function shallowHistory(facts) {
+  return facts.git_history?.shallow ? facts.git_history : null;
+}
+
+function shallowNarrative(shallow) {
+  if (!shallow) return "";
+  return `${SHALLOW_NOTE}: deepen with ${shallow.deepen_command} and re-run. `;
+}
+
+function reportNarrative({
+  checks,
+  notEvaluated,
+  byReason,
+  answers,
+  facts,
+  config,
+  nSkipped,
+  mismatches,
+  shallow,
+}) {
   const reasonText = NOT_EVALUATED_REASONS.filter((r) => byReason[r] > 0)
     .map((r) => `${byReason[r]} ${r}`)
     .join(", ");
+  const notEvalSuffix = reasonText ? ` (${reasonText})` : "";
+  return (
+    `Script-only report: ${checks.length} of ${CHECK_IDS.length} checks evaluated from final verdicts, with no model in the loop. ` +
+    `${notEvaluated.length} not evaluated${notEvalSuffix}. ` +
+    `Answers used: harnesses ${describeHarnesses(answers.harnesses)}${fromConfig(facts, "harnesses")}; ` +
+    `monorepo ${describeMonorepo(answers.monorepo)}${fromConfig(facts, "monorepo")}. ` +
+    skippedConfigText(nSkipped, config) +
+    mismatchNarrative(mismatches) +
+    shallowNarrative(shallow) +
+    "Run /ai-repo-readiness-audit for a full audit."
+  );
+}
+
+function reportSummary(checks, notEvaluated, parts) {
+  const counted = checks.filter((c) => !c.skip);
+  const byReason = reasonCounts(notEvaluated);
   const nSkipped = checks.length - counted.length;
-  const configText = nSkipped
-    ? `${nSkipped === 1 ? "1 evaluated check" : `${nSkipped} evaluated checks`} skipped by ${config.path} and left out of these counts. `
-    : "";
+  return {
+    ...statusCounts(counted),
+    skipped: nSkipped,
+    evaluated: checks.length,
+    total: CHECK_IDS.length,
+    not_evaluated: byReason,
+    narrative: reportNarrative({
+      checks,
+      notEvaluated,
+      byReason,
+      nSkipped,
+      ...parts,
+    }),
+  };
+}
+
+export function buildDeterministicReport(
+  facts,
+  { includeCandidates = false } = {},
+) {
+  const answers = facts.answers ?? { harnesses: null, monorepo: null };
+  const config = appliedConfig(facts);
+  const skips = new Set(config?.skips_applied ?? []);
+  const { checks, notEvaluated } = partitionChecks(
+    facts,
+    includeCandidates,
+    skips,
+  );
   const mismatches = facts.answer_discrepancies ?? [];
-  const mismatchText = mismatches.length
-    ? `${mismatches.length === 1 ? "1 answer doesn't" : `${mismatches.length} answers don't`} match the scan: ${mismatches.map((d) => d.key).join(", ")}. `
-    : "";
-  const shallow = facts.git_history?.shallow ? facts.git_history : null;
-  const shallowText = shallow
-    ? `${SHALLOW_NOTE}: deepen with ${shallow.deepen_command} and re-run. `
-    : "";
+  const shallow = shallowHistory(facts);
 
   return {
     schema_version: 5,
@@ -174,23 +250,14 @@ export function buildDeterministicReport(
     answers,
     config,
     ...(shallow ? { git_history: shallow } : {}),
-    summary: {
-      ...counts(counted),
-      skipped: nSkipped,
-      evaluated: checks.length,
-      total: ids.length,
-      not_evaluated: byReason,
-      narrative:
-        `Script-only report: ${checks.length} of ${ids.length} checks evaluated from final verdicts, with no model in the loop. ` +
-        `${notEvaluated.length} not evaluated${reasonText ? ` (${reasonText})` : ""}. ` +
-        `Answers used: harnesses ${describeHarnesses(answers.harnesses)}${fromConfig(facts, "harnesses")}; ` +
-        `monorepo ${describeMonorepo(answers.monorepo)}${fromConfig(facts, "monorepo")}. ` +
-        configText +
-        mismatchText +
-        shallowText +
-        "Run /ai-repo-readiness-audit for a full audit.",
-    },
-    summary_without_skips: counts(checks),
+    summary: reportSummary(checks, notEvaluated, {
+      answers,
+      facts,
+      config,
+      mismatches,
+      shallow,
+    }),
+    summary_without_skips: statusCounts(checks),
     checks,
     not_evaluated: notEvaluated,
   };
