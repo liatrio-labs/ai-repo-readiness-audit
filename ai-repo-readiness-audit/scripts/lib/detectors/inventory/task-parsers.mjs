@@ -9,6 +9,42 @@ import {
   tomlTasks,
 } from "./formats.mjs";
 
+function appendMakefileRecipe(targets, names, cmd) {
+  for (const t of names) targets[t] += (targets[t] ? "\n" : "") + cmd;
+}
+
+function isMakefileSkipLine(line) {
+  return (
+    !line.trim() ||
+    /^\s*#/.test(line) ||
+    /^\s*(ifn?eq|ifn?def|else|endif)\b/.test(line)
+  );
+}
+
+function matchMakefileRule(line) {
+  return line
+    .replace(/\s+#.*$/, "")
+    .match(/^([^\s:=#][^:=#]*?)\s*::?(?!=)\s*([^=;#]*?)\s*(?:;\s*(.*?))?\s*$/);
+}
+
+function makefileTargetNames(raw) {
+  return raw
+    .split(/\s+/)
+    .filter((n) => n && !n.startsWith(".") && !/[%$()]/.test(n));
+}
+
+function makefilePrereqs(raw) {
+  return raw.split(/\s+/).filter((n) => n && !/[%$()]/.test(n));
+}
+
+function applyMakefileRule(targets, deps, names, m, prereqs) {
+  for (const t of names) {
+    if (!(t in targets)) targets[t] = "";
+    if (m[3]) targets[t] += (targets[t] ? "\n" : "") + m[3];
+    if (prereqs.length) deps[t] = [...(deps[t] ?? []), ...prereqs];
+  }
+}
+
 export function parseMakefile(text) {
   const targets = {};
   const deps = {};
@@ -18,33 +54,17 @@ export function parseMakefile(text) {
     if (line.startsWith("\t")) {
       const cmd = line.trim().replace(/^[@+-]+/, "");
       if (cmd && !cmd.startsWith("#"))
-        for (const t of current) targets[t] += (targets[t] ? "\n" : "") + cmd;
+        appendMakefileRecipe(targets, current, cmd);
       continue;
     }
-    if (
-      !line.trim() ||
-      /^\s*#/.test(line) ||
-      /^\s*(ifn?eq|ifn?def|else|endif)\b/.test(line)
-    )
-      continue;
-    const m = line
-      .replace(/\s+#.*$/, "")
-      .match(
-        /^([^\s:=#][^:=#]*?)\s*::?(?!=)\s*([^=;#]*?)\s*(?:;\s*(.*?))?\s*$/,
-      );
+    if (isMakefileSkipLine(line)) continue;
+    const m = matchMakefileRule(line);
     if (!m) {
       current = [];
       continue;
     }
-    current = m[1]
-      .split(/\s+/)
-      .filter((n) => n && !n.startsWith(".") && !/[%$()]/.test(n));
-    const prereqs = m[2].split(/\s+/).filter((n) => n && !/[%$()]/.test(n));
-    for (const t of current) {
-      if (!(t in targets)) targets[t] = "";
-      if (m[3]) targets[t] += (targets[t] ? "\n" : "") + m[3];
-      if (prereqs.length) deps[t] = [...(deps[t] ?? []), ...prereqs];
-    }
+    current = makefileTargetNames(m[1]);
+    applyMakefileRule(targets, deps, current, m, makefilePrereqs(m[2]));
   }
   return { targets, deps };
 }
