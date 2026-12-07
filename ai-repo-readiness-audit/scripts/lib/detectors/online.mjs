@@ -104,6 +104,22 @@ function applyJobDisplayName(cur, nameValue, lead, lines, i) {
   if (cur.name === null) cur.unreadable = true;
 }
 
+function jobIdAtIndent(l, lead, indent) {
+  if (lead !== indent) return null;
+  const key = l.match(/^\s*([\w-]+)\s*:/);
+  return key ? key[1] : null;
+}
+
+function applyJobFieldLine(cur, indent, l, lines, i) {
+  if (!cur) return;
+  const lead = l.length - l.trimStart().length;
+  if (lead !== indent + 2) return;
+  if (/^\s*uses\s*:/.test(l)) cur.calls = true;
+  const name = l.match(/^\s*name\s*:(.*)$/);
+  if (name && cur.name === null && !cur.unreadable)
+    applyJobDisplayName(cur, name[1], lead, lines, i);
+}
+
 function collectJobsFromWorkflow(path, text, jobs) {
   if (
     !extractTriggers(text, "github-actions").normalized_events.includes(
@@ -122,22 +138,13 @@ function collectJobsFromWorkflow(path, text, jobs) {
     const lead = l.length - l.trimStart().length;
     if (lead === 0) break;
     indent ??= lead;
-    const key = l.match(/^\s*([\w-]+)\s*:/);
-    if (lead === indent && key) {
-      cur = { workflow: path, id: key[1], name: null, calls: false };
+    const id = jobIdAtIndent(l, lead, indent);
+    if (id) {
+      cur = { workflow: path, id, name: null, calls: false };
       jobs.push(cur);
       continue;
     }
-    if (cur && lead === indent + 2 && /^\s*uses\s*:/.test(l)) cur.calls = true;
-    const name = l.match(/^\s*name\s*:(.*)$/);
-    if (
-      cur &&
-      name &&
-      lead === indent + 2 &&
-      cur.name === null &&
-      !cur.unreadable
-    )
-      applyJobDisplayName(cur, name[1], lead, lines, i);
+    applyJobFieldLine(cur, indent, l, lines, i);
   }
 }
 
