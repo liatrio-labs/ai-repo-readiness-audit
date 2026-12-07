@@ -125,34 +125,43 @@ const extra = [
   notEvaluated ? `  ${notEvaluated} not evaluated (script-only report)` : null,
 ].filter(Boolean);
 
+function configSaveHead(save) {
+  const n = save.saved?.length ?? 0;
+  if (save.status === "saved")
+    return `${n} answer${n === 1 ? "" : "s"} saved to`;
+  if (save.status === "unchanged" && save.found !== false)
+    return "Answers up to date in";
+  return null;
+}
+
+function configSaveStatusLine(status) {
+  if (status === "opted-out") return "  Answers not saved (you opted out)";
+  if (status === "refused")
+    return "  Answers not saved (the config is a symlink)";
+  if (status === "unattended")
+    return "  Answers not saved (no one to confirm them)";
+  return "  No answers to save";
+}
+
+function configHeadLines(head, path) {
+  const one = `  ${head} ${path}`;
+  return one.length <= 50 ? [one] : [`  ${head}:`, `  ${path}`];
+}
+
+function configKeptLine(kept) {
+  if (!kept) return null;
+  return `  ${kept} answer${kept === 1 ? "" : "s"} left as the config sets ${kept === 1 ? "it" : "them"}`;
+}
+
 function configLines(save) {
   if (!save) return [];
   const path = save.path ?? ".ai-readiness.jsonc";
-  const n = save.saved?.length ?? 0;
-  const head =
-    save.status === "saved"
-      ? `${n} answer${n === 1 ? "" : "s"} saved to`
-      : save.status === "unchanged" && save.found !== false
-        ? "Answers up to date in"
-        : null;
+  const head = configSaveHead(save);
   const lines = head
-    ? `  ${head} ${path}`.length <= 50
-      ? [`  ${head} ${path}`]
-      : [`  ${head}:`, `  ${path}`]
-    : [
-        save.status === "opted-out"
-          ? "  Answers not saved (you opted out)"
-          : save.status === "refused"
-            ? "  Answers not saved (the config is a symlink)"
-            : save.status === "unattended"
-              ? "  Answers not saved (no one to confirm them)"
-              : "  No answers to save",
-      ];
-  const kept = save.kept?.length ?? 0;
-  if (kept)
-    lines.push(
-      `  ${kept} answer${kept === 1 ? "" : "s"} left as the config sets ${kept === 1 ? "it" : "them"}`,
-    );
+    ? configHeadLines(head, path)
+    : [configSaveStatusLine(save.status)];
+  const keptLine = configKeptLine(save.kept?.length ?? 0);
+  if (keptLine) lines.push(keptLine);
   return lines;
 }
 
