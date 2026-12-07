@@ -308,77 +308,103 @@ export function scoreMcpLoading(mcp, harnesses, suggested) {
   return maybeCandidate(verdict(status, evidence, remediation), candidate);
 }
 
+function scopingAgentLists(mcp, h, spec) {
+  return [
+    ...mcp.agent_configs
+      .filter((a) => a.harness === spec.agents && a.tools_specified)
+      .map((a) => a.path),
+    ...(h === "copilot" ? (mcp.tool_lists ?? []).map((t) => t.path) : []),
+  ];
+}
+
+function scoreScopingTarget(mcp, h, denied, skipped) {
+  const spec = MCP_HARNESSES[h];
+  if (spec.defers === null) return null;
+  const { servers } = activeServers(mcp, h);
+  const own = subagentServers(mcp, h);
+  if (!servers.length && !own.length) return null;
+  if (!(spec.filters || spec.agents || h === "copilot")) {
+    skipped.push(h);
+    return null;
+  }
+  const narrowed = servers
+    .filter((s) => narrowedServer(s, spec, h, denied))
+    .map((s) => s.name);
+  const noAgents =
+    !!spec.agents && !mcp.agent_configs.some((a) => a.harness === spec.agents);
+  return {
+    h,
+    servers,
+    own,
+    narrowed,
+    agentLists: scopingAgentLists(mcp, h, spec),
+    noAgents,
+  };
+}
+
+function emptyMcpScopingVerdict(mcp, targets, skipped) {
+  const off = targets
+    .filter((h) => MCP_HARNESSES[h].defers !== null)
+    .reduce((n, h) => n + activeServers(mcp, h).off, 0);
+  const docs = targets.some((h) => docLinesFor(mcp, h).length);
+  const why = skipped.length
+    ? `${list(skipped)} can neither filter MCP tools nor scope servers to subagents`
+    : [
+        `No MCP servers in the repo's settings or subagents for ${list(targets)}`,
+        off ? `${off} switched-off server(s) don't count` : null,
+        docs ? "servers the docs install are user-scoped" : null,
+      ]
+        .filter(Boolean)
+        .join("; ");
+  return verdict("N/A", `${why}.`);
+}
+
+function scopingSays(p) {
+  return [
+    `${p.h}: ${p.narrowed.length}/${p.servers.length} repo-wide server(s) narrowed${p.narrowed.length ? ` (${list(p.narrowed, 2)})` : ""}`,
+    p.own.length ? `subagents define ${list(p.own, 2)}` : null,
+    p.agentLists.length
+      ? `${p.agentLists.length} agent(s) with tools: lists (main session still loads all)`
+      : null,
+    p.noAgents && p.narrowed.length < p.servers.length
+      ? "no subagents: judge the filter half"
+      : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function scopingStatus(per) {
+  if (per.every((p) => p.narrowed.length === p.servers.length)) return "Pass";
+  if (per.some((p) => p.narrowed.length > 0 || p.own.length > 0))
+    return "Partial";
+  return "Fail";
+}
+
+function scopingEvidence(per, skipped) {
+  return (
+    [
+      ...per.map(scopingSays),
+      skipped.length ? `N/A for ${list(skipped)}` : null,
+    ]
+      .filter(Boolean)
+      .join("; ") + "."
+  );
+}
+
 export function scoreMcpScoping(mcp, harnesses, suggested) {
   const targets = targetsOf(harnesses, suggested);
   const denied = claudeDenied(mcp);
   const per = [];
   const skipped = [];
   for (const h of targets) {
-    const spec = MCP_HARNESSES[h];
-    if (spec.defers === null) continue;
-    const { servers } = activeServers(mcp, h);
-    const own = subagentServers(mcp, h);
-    if (!servers.length && !own.length) continue;
-    const canScope = !!(spec.filters || spec.agents || h === "copilot");
-    if (!canScope) {
-      skipped.push(h);
-      continue;
-    }
-    const narrowed = servers
-      .filter(
-        (s) => filtered(s, spec) || (h === "claude-code" && denied.has(s.name)),
-      )
-      .map((s) => s.name);
-    const noAgents =
-      !!spec.agents &&
-      !mcp.agent_configs.some((a) => a.harness === spec.agents);
-    const agentLists = [
-      ...mcp.agent_configs
-        .filter((a) => a.harness === spec.agents && a.tools_specified)
-        .map((a) => a.path),
-      ...(h === "copilot" ? (mcp.tool_lists ?? []).map((t) => t.path) : []),
-    ];
-    per.push({ h, servers, own, narrowed, agentLists, noAgents });
+    const row = scoreScopingTarget(mcp, h, denied, skipped);
+    if (row) per.push(row);
   }
-  if (!per.length) {
-    const off = targets
-      .filter((h) => MCP_HARNESSES[h].defers !== null)
-      .reduce((n, h) => n + activeServers(mcp, h).off, 0);
-    const docs = targets.some((h) => docLinesFor(mcp, h).length);
-    const why = skipped.length
-      ? `${list(skipped)} can neither filter MCP tools nor scope servers to subagents`
-      : [
-          `No MCP servers in the repo's settings or subagents for ${list(targets)}`,
-          off ? `${off} switched-off server(s) don't count` : null,
-          docs ? "servers the docs install are user-scoped" : null,
-        ]
-          .filter(Boolean)
-          .join("; ");
-    return verdict("N/A", `${why}.`);
-  }
-  const says = (p) =>
-    [
-      `${p.h}: ${p.narrowed.length}/${p.servers.length} repo-wide server(s) narrowed${p.narrowed.length ? ` (${list(p.narrowed, 2)})` : ""}`,
-      p.own.length ? `subagents define ${list(p.own, 2)}` : null,
-      p.agentLists.length
-        ? `${p.agentLists.length} agent(s) with tools: lists (main session still loads all)`
-        : null,
-      p.noAgents && p.narrowed.length < p.servers.length
-        ? "no subagents: judge the filter half"
-        : null,
-    ]
-      .filter(Boolean)
-      .join(", ");
-  const evidence =
-    [...per.map(says), skipped.length ? `N/A for ${list(skipped)}` : null]
-      .filter(Boolean)
-      .join("; ") + ".";
-  const full = (p) => p.narrowed.length === p.servers.length;
-  const some = (p) => p.narrowed.length > 0 || p.own.length > 0;
-  const status = per.every(full) ? "Pass" : per.some(some) ? "Partial" : "Fail";
+  if (!per.length) return emptyMcpScopingVerdict(mcp, targets, skipped);
   return verdict(
-    status,
-    evidence,
+    scopingStatus(per),
+    scopingEvidence(per, skipped),
     "Move servers only some workflows need into the subagents that run them (not ones that need the user mid-task), and filter repo-wide servers to the tools the repo uses.",
   );
 }
