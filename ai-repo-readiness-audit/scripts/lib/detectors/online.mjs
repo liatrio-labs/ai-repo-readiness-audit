@@ -83,61 +83,78 @@ const yamlScalar = (v) => {
   return PLAIN.test(v) ? v.replace(/\s+#.*$/, "").trim() : null;
 };
 
-export function prWorkflowJobs(dir = ".github/workflows") {
-  let names;
+function workflowYamlNames(dir) {
   try {
-    names = readdirSync(dir)
+    return readdirSync(dir)
       .filter((n) => /\.ya?ml$/i.test(n))
       .sort();
   } catch {
-    return [];
+    return null;
   }
+}
+
+function isBlankOrComment(line) {
+  return !line.trim() || /^\s*#/.test(line);
+}
+
+function applyJobDisplayName(cur, nameValue, lead, lines, i) {
+  cur.name = yamlScalar(nameValue.trim());
+  const next = lines.slice(i + 1).find((x) => !isBlankOrComment(x));
+  if (next && next.length - next.trimStart().length > lead) cur.name = null;
+  if (cur.name === null) cur.unreadable = true;
+}
+
+function jobIdAtIndent(l, lead, indent) {
+  if (lead !== indent) return null;
+  const key = l.match(/^\s*([\w-]+)\s*:/);
+  return key ? key[1] : null;
+}
+
+function applyJobFieldLine(cur, indent, l, lines, i) {
+  if (!cur) return;
+  const lead = l.length - l.trimStart().length;
+  if (lead !== indent + 2) return;
+  if (/^\s*uses\s*:/.test(l)) cur.calls = true;
+  const name = l.match(/^\s*name\s*:(.*)$/);
+  if (name && cur.name === null && !cur.unreadable)
+    applyJobDisplayName(cur, name[1], lead, lines, i);
+}
+
+function collectJobsFromWorkflow(path, text, jobs) {
+  if (
+    !extractTriggers(text, "github-actions").normalized_events.includes(
+      "pull_request",
+    )
+  )
+    return;
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^jobs\s*:/.test(l));
+  if (start === -1) return;
+  let indent = null;
+  let cur = null;
+  for (let i = start + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (isBlankOrComment(l)) continue;
+    const lead = l.length - l.trimStart().length;
+    if (lead === 0) break;
+    indent ??= lead;
+    const id = jobIdAtIndent(l, lead, indent);
+    if (id) {
+      cur = { workflow: path, id, name: null, calls: false };
+      jobs.push(cur);
+      continue;
+    }
+    applyJobFieldLine(cur, indent, l, lines, i);
+  }
+}
+
+export function prWorkflowJobs(dir = ".github/workflows") {
+  const names = workflowYamlNames(dir);
+  if (!names) return [];
   const jobs = [];
   for (const n of names) {
     const path = `${dir}/${n}`;
-    const text = readSafe(path) ?? "";
-    if (
-      !extractTriggers(text, "github-actions").normalized_events.includes(
-        "pull_request",
-      )
-    )
-      continue;
-    const lines = text.split(/\r?\n/);
-    const start = lines.findIndex((l) => /^jobs\s*:/.test(l));
-    if (start === -1) continue;
-    let indent = null;
-    let cur = null;
-    for (let i = start + 1; i < lines.length; i++) {
-      const l = lines[i];
-      if (!l.trim() || /^\s*#/.test(l)) continue;
-      const lead = l.length - l.trimStart().length;
-      if (lead === 0) break;
-      indent ??= lead;
-      const key = l.match(/^\s*([\w-]+)\s*:/);
-      if (lead === indent && key) {
-        cur = { workflow: path, id: key[1], name: null, calls: false };
-        jobs.push(cur);
-        continue;
-      }
-      if (cur && lead === indent + 2 && /^\s*uses\s*:/.test(l))
-        cur.calls = true;
-      const name = l.match(/^\s*name\s*:(.*)$/);
-      if (
-        cur &&
-        name &&
-        lead === indent + 2 &&
-        cur.name === null &&
-        !cur.unreadable
-      ) {
-        cur.name = yamlScalar(name[1].trim());
-        const next = lines
-          .slice(i + 1)
-          .find((x) => x.trim() && !/^\s*#/.test(x));
-        if (next && next.length - next.trimStart().length > lead)
-          cur.name = null;
-        if (cur.name === null) cur.unreadable = true;
-      }
-    }
+    collectJobsFromWorkflow(path, readSafe(path) ?? "", jobs);
   }
   return jobs;
 }
