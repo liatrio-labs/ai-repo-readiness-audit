@@ -348,20 +348,18 @@ const PLUGIN_MANIFEST_RE =
   /(^|\/)(?:\.claude-plugin|\.codex-plugin|\.cursor-plugin|\.devin-plugin|\.factory-plugin|\.plugin)\/plugin\.json$/;
 const AGENT_PLUGIN_RE = /(^|\/)plugin\.json$/;
 
-function scanTracked(entry) {
-  const tracked = trackedFiles();
-  const roots = mergePaths(HARNESS_SKILL_DIRS, entry);
-  const configuredPkgs = new Set(
+function pluginSkillsDir(root) {
+  return root === "." ? "skills" : `${root}/skills`;
+}
+
+function configuredSkillPkgs(entry) {
+  return new Set(
     (entry?.paths ?? []).map((p) => p.replace(/\/?SKILL\.md$/, "") || "."),
   );
-  const folders = new Map();
-  const seen = new Set();
-  const add = (map, key, pkg) => {
-    if (seen.has(pkg)) return;
-    seen.add(pkg);
-    map.set(key, [...(map.get(key) ?? []), pkg]);
-  };
-  const skillMds = tracked
+}
+
+function skillMdEntries(tracked) {
+  return tracked
     .filter((p) => /(^|\/)SKILL\.md$/.test(p))
     .map((p) => {
       const pkg = p.replace(/\/?SKILL\.md$/, "") || ".";
@@ -370,46 +368,92 @@ function scanTracked(entry) {
         parent: pkg.includes("/") ? pkg.slice(0, pkg.lastIndexOf("/")) : ".",
       };
     });
-  const parents = new Set(skillMds.map((s) => s.parent));
+}
+
+function addSeenPkg(map, seen, key, pkg) {
+  if (seen.has(pkg)) return;
+  seen.add(pkg);
+  map.set(key, [...(map.get(key) ?? []), pkg]);
+}
+
+function collectPluginManifests(tracked, parents) {
   const manifests = new Map();
   for (const p of tracked) {
     const vendor = PLUGIN_MANIFEST_RE.test(p);
     if (!vendor && !AGENT_PLUGIN_RE.test(p)) continue;
     const root =
       p.replace(vendor ? PLUGIN_MANIFEST_RE : AGENT_PLUGIN_RE, "") || ".";
-    if (!vendor && !parents.has(root === "." ? "skills" : `${root}/skills`))
-      continue;
+    if (!vendor && !parents.has(pluginSkillsDir(root))) continue;
     manifests.set(root, [...(manifests.get(root) ?? []), p]);
   }
-  const pluginRoots = [...manifests.keys()];
+  return manifests;
+}
+
+function folderRootForSkill(parent, roots) {
+  return (
+    roots.find((r) => parent === r) ??
+    (SKILL_FOLDER_RE.test(parent) ? parent : null)
+  );
+}
+
+function placeSkillMd(
+  { pkg, parent },
+  { pluginRoots, configuredPkgs, roots, folders, plugins, other, seen },
+) {
+  if (NOT_SKILL_DIR_RE.test(`${parent}/`)) return;
+  const plugin = pluginRoots.find((r) => parent === pluginSkillsDir(r));
+  if (plugin) {
+    addSeenPkg(plugins, seen, plugin, pkg);
+    return;
+  }
+  if (configuredPkgs.has(pkg)) {
+    addSeenPkg(folders, seen, pkg, pkg);
+    return;
+  }
+  const root = folderRootForSkill(parent, roots);
+  if (root) {
+    addSeenPkg(folders, seen, root, pkg);
+    return;
+  }
+  if (!pkg.includes("/") && pkg !== ".") {
+    addSeenPkg(folders, seen, ".", pkg);
+    return;
+  }
+  if (!seen.has(pkg)) other.set(parent, [...(other.get(parent) ?? []), pkg]);
+}
+
+function classifySkillMds(skillMds, pluginRoots, configuredPkgs, roots) {
+  const folders = new Map();
   const plugins = new Map();
   const other = new Map();
-  for (const { pkg, parent } of skillMds) {
-    if (NOT_SKILL_DIR_RE.test(`${parent}/`)) continue;
-    const plugin = pluginRoots.find(
-      (r) => parent === (r === "." ? "skills" : `${r}/skills`),
-    );
-    if (plugin) {
-      add(plugins, plugin, pkg);
-      continue;
-    }
-    if (configuredPkgs.has(pkg)) {
-      add(folders, pkg, pkg);
-      continue;
-    }
-    const root =
-      roots.find((r) => parent === r) ??
-      (SKILL_FOLDER_RE.test(parent) ? parent : null);
-    if (root) {
-      add(folders, root, pkg);
-      continue;
-    }
-    if (!pkg.includes("/") && pkg !== ".") {
-      add(folders, ".", pkg);
-      continue;
-    }
-    if (!seen.has(pkg)) other.set(parent, [...(other.get(parent) ?? []), pkg]);
-  }
+  const seen = new Set();
+  const ctx = {
+    pluginRoots,
+    configuredPkgs,
+    roots,
+    folders,
+    plugins,
+    other,
+    seen,
+  };
+  for (const skill of skillMds) placeSkillMd(skill, ctx);
+  return { folders, plugins, other, seen };
+}
+
+function scanTracked(entry) {
+  const tracked = trackedFiles();
+  const roots = mergePaths(HARNESS_SKILL_DIRS, entry);
+  const configuredPkgs = configuredSkillPkgs(entry);
+  const skillMds = skillMdEntries(tracked);
+  const parents = new Set(skillMds.map((s) => s.parent));
+  const manifests = collectPluginManifests(tracked, parents);
+  const pluginRoots = [...manifests.keys()];
+  const { folders, plugins, other, seen } = classifySkillMds(
+    skillMds,
+    pluginRoots,
+    configuredPkgs,
+    roots,
+  );
   return {
     tracked,
     roots,
