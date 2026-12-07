@@ -393,18 +393,8 @@ export function shippedPackagePaths({ skills: entry } = {}) {
   return [...scanTracked(entry).seen];
 }
 
-export function shippedSkills({ skills: entry } = {}) {
-  const {
-    tracked,
-    roots,
-    folders,
-    plugins,
-    other,
-    seen,
-    pluginRoots,
-    manifests,
-  } = scanTracked(entry);
-  const localNames = new Set(
+function localPluginNames(manifests) {
+  return new Set(
     [...manifests.values()]
       .flat()
       .map((m) => {
@@ -416,73 +406,110 @@ export function shippedSkills({ skills: entry } = {}) {
       })
       .filter((n) => typeof n === "string" && n),
   );
-  const remote = [];
-  const enable = (id, source) => {
-    if (typeof id === "string" && id && !localNames.has(id.split("@")[0]))
-      remote.push({ plugin: id, source });
+}
+
+function settingsPluginIds(file, tracked) {
+  if (!tracked.includes(file)) return [];
+  let cfg = null;
+  try {
+    cfg = parseJsonc(readSafe(file) ?? "");
+  } catch {
+    /* unreadable */
+  }
+  const on = cfg?.enabledPlugins;
+  if (Array.isArray(on)) return on;
+  return Object.entries(on && typeof on === "object" ? on : {})
+    .filter(([, v]) => v)
+    .map(([id]) => id);
+}
+
+function codexPluginIds(tracked) {
+  if (!tracked.includes(".codex/config.toml")) return [];
+  const ids = [];
+  for (const e of tomlEntries(readSafe(".codex/config.toml") ?? "")) {
+    if (e.path[0] !== "plugins" || !e.path[1]) continue;
+    const on =
+      e.path.length === 3
+        ? e.path[2] === "enabled" && e.value === "true"
+        : e.path.length === 2 && /\benabled\s*=\s*true\b/.test(e.value);
+    if (on) ids.push(e.path[1]);
+  }
+  return ids;
+}
+
+function marketplaceEntryIsLocal(p) {
+  const src =
+    typeof p.source === "string"
+      ? p.source
+      : (p.source?.url ?? p.source?.repo ?? null);
+  const inRepo = (q) => {
+    const n = posix.normalize(toPosix(q));
+    return !/^(?:\/|~|[A-Za-z]:|\.\.(?:\/|$))/.test(n);
   };
-  for (const file of [".claude/settings.json"]) {
-    if (!tracked.includes(file)) continue;
-    let cfg = null;
-    try {
-      cfg = parseJsonc(readSafe(file) ?? "");
-    } catch {
-      /* unreadable */
-    }
-    const on = cfg?.enabledPlugins;
-    if (Array.isArray(on)) on.forEach((id) => enable(id, file));
-    else
-      for (const [id, v] of Object.entries(
-        on && typeof on === "object" ? on : {},
-      ))
-        if (v) enable(id, file);
+  const path =
+    typeof src === "string"
+      ? src.startsWith("./")
+        ? src
+        : null
+      : typeof p.source?.path === "string"
+        ? p.source.path
+        : null;
+  return path != null
+    ? inRepo(path)
+    : typeof src !== "string" && p.source?.source === "local";
+}
+
+function marketplacePluginNames(tracked, localNames) {
+  const file = ".agents/plugins/marketplace.json";
+  if (!tracked.includes(file)) return [];
+  let m = null;
+  try {
+    m = parseJsonc(readSafe(file) ?? "");
+  } catch {
+    /* unreadable */
   }
-  if (tracked.includes(".codex/config.toml")) {
-    for (const e of tomlEntries(readSafe(".codex/config.toml") ?? "")) {
-      if (e.path[0] !== "plugins" || !e.path[1]) continue;
-      const on =
-        e.path.length === 3
-          ? e.path[2] === "enabled" && e.value === "true"
-          : e.path.length === 2 && /\benabled\s*=\s*true\b/.test(e.value);
-      if (on) enable(e.path[1], ".codex/config.toml");
-    }
-  }
-  if (tracked.includes(".agents/plugins/marketplace.json")) {
-    let m = null;
-    try {
-      m = parseJsonc(readSafe(".agents/plugins/marketplace.json") ?? "");
-    } catch {
-      /* unreadable */
-    }
-    for (const p of Array.isArray(m?.plugins) ? m.plugins : []) {
-      if (!p || typeof p !== "object") continue;
-      const src =
-        typeof p.source === "string"
-          ? p.source
-          : (p.source?.url ?? p.source?.repo ?? null);
-      const inRepo = (q) => {
-        const n = posix.normalize(toPosix(q));
-        return !/^(?:\/|~|[A-Za-z]:|\.\.(?:\/|$))/.test(n);
-      };
-      const path =
-        typeof src === "string"
-          ? src.startsWith("./")
-            ? src
-            : null
-          : typeof p.source?.path === "string"
-            ? p.source.path
-            : null;
-      const local =
-        path != null
-          ? inRepo(path)
-          : typeof src !== "string" && p.source?.source === "local";
-      if (p.name && !localNames.has(p.name) && !local)
-        remote.push({
-          plugin: p.name,
-          source: ".agents/plugins/marketplace.json",
-        });
-    }
-  }
+  return (Array.isArray(m?.plugins) ? m.plugins : [])
+    .filter((p) => p && typeof p === "object")
+    .filter((p) => p.name && !localNames.has(p.name))
+    .filter((p) => !marketplaceEntryIsLocal(p))
+    .map((p) => p.name);
+}
+
+function remotePlugins(tracked, manifests) {
+  const localNames = localPluginNames(manifests);
+  const enabled = (ids, source) =>
+    ids
+      .filter(
+        (id) =>
+          typeof id === "string" && id && !localNames.has(id.split("@")[0]),
+      )
+      .map((id) => ({ plugin: id, source }));
+  const marketplaceFile = ".agents/plugins/marketplace.json";
+  return [
+    ...enabled(
+      settingsPluginIds(".claude/settings.json", tracked),
+      ".claude/settings.json",
+    ),
+    ...enabled(codexPluginIds(tracked), ".codex/config.toml"),
+    ...marketplacePluginNames(tracked, localNames).map((plugin) => ({
+      plugin,
+      source: marketplaceFile,
+    })),
+  ];
+}
+
+export function shippedSkills({ skills: entry } = {}) {
+  const {
+    tracked,
+    roots,
+    folders,
+    plugins,
+    other,
+    seen,
+    pluginRoots,
+    manifests,
+  } = scanTracked(entry);
+  const remote = remotePlugins(tracked, manifests);
   const list = (map) =>
     [...map].map(([dir, pkgs]) => ({
       dir,
