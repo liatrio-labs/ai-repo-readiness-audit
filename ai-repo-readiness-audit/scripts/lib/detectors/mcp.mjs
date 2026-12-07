@@ -65,11 +65,40 @@ export function varRefs(values) {
 const plainObject = (v) =>
   v && typeof v === "object" && !Array.isArray(v) ? v : {};
 
+function serverUrl(c) {
+  return c.url ?? c.httpUrl ?? c.serverUrl ?? null;
+}
+
+function serverTransport(c, url) {
+  return (
+    c.type ?? c.transport ?? (url ? "http" : c.command != null ? "stdio" : null)
+  );
+}
+
+function literalValueKeys(env, headers) {
+  return [...Object.entries(env), ...Object.entries(headers)]
+    .filter(
+      ([, v]) => typeof v === "string" && v !== "" && varRefs([v]).length === 0,
+    )
+    .map(([k]) => k);
+}
+
+function toolFilters(c) {
+  return {
+    include: strList(c.includeTools ?? c.enabled_tools),
+    exclude: strList(c.excludeTools ?? c.disabled_tools),
+  };
+}
+
+function serverEnabled(c) {
+  return c.enabled === false || c.enabled === "false" ? false : null;
+}
+
 export function describeServer(name, config, extraVarRefs = []) {
   const c = plainObject(config);
   const env = plainObject(c.env);
   const headers = plainObject(c.headers ?? c.http_headers);
-  const url = c.url ?? c.httpUrl ?? c.serverUrl ?? null;
+  const url = serverUrl(c);
   const args = Array.isArray(c.args) ? c.args : [];
   const refValues = [
     c.command,
@@ -78,34 +107,20 @@ export function describeServer(name, config, extraVarRefs = []) {
     ...Object.values(env),
     ...Object.values(headers),
   ];
-  const literalKeys = [...Object.entries(env), ...Object.entries(headers)]
-    .filter(
-      ([, v]) => typeof v === "string" && v !== "" && varRefs([v]).length === 0,
-    )
-    .map(([k]) => k);
   return {
     name,
     command: c.command != null ? String(c.command) : null,
-    transport:
-      c.type ??
-      c.transport ??
-      (url ? "http" : c.command != null ? "stdio" : null),
+    transport: serverTransport(c, url),
     env_keys: Object.keys(env),
     header_keys: Object.keys(headers),
     var_refs: [...new Set([...varRefs(refValues), ...extraVarRefs])],
-    literal_value_keys: literalKeys,
-    tool_filters: {
-      include: strList(c.includeTools ?? c.enabled_tools),
-      exclude: strList(c.excludeTools ?? c.disabled_tools),
-    },
+    literal_value_keys: literalValueKeys(env, headers),
+    tool_filters: toolFilters(c),
     tools_allowlist: Array.isArray(c.tools) ? strList(c.tools) : null,
-    // Claude Code `alwaysLoad`: true loads the tools upfront even with tool
-    // search on; false keeps them deferred. null when unset.
     always_load: typeof c.alwaysLoad === "boolean" ? c.alwaysLoad : null,
-    // Copilot `deferTools`: "never" loads the tools upfront.
     defer_tools: typeof c.deferTools === "string" ? c.deferTools : null,
     disabled: c.disabled === true,
-    enabled: c.enabled === false || c.enabled === "false" ? false : null,
+    enabled: serverEnabled(c),
     read_only: readOnly(headers, args, url, env),
   };
 }
