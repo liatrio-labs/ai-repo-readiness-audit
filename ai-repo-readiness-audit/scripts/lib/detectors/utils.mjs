@@ -80,58 +80,61 @@ export function getEngineCommit(scriptPath) {
   }
 }
 
-export function parseRemoteUrl(remote) {
-  if (!remote) return null;
-  let host;
-  let path;
+function remoteHostPath(remote) {
   const url = remote.match(
     /^[a-z][\w+.-]*:\/\/(?:[^@/]*@)?([^/:]+)(?::\d+)?\/(.*)$/i,
   );
-  const scp = !url && remote.match(/^(?:[^@/]+@)?([^/:]+):(?!\/)(.*)$/);
-  if (url) [, host, path] = url;
-  else if (scp) [, host, path] = scp;
-  else return null;
-  host = host.toLowerCase();
-  const decode = (p) => {
-    try {
-      return decodeURIComponent(p);
-    } catch {
-      return p;
-    }
-  };
-  const parts = path
+  if (url) return { host: url[1].toLowerCase(), path: url[2] };
+  const scp = remote.match(/^(?:[^@/]+@)?([^/:]+):(?!\/)(.*)$/);
+  if (scp) return { host: scp[1].toLowerCase(), path: scp[2] };
+  return null;
+}
+
+function decodeRemotePathPart(p) {
+  try {
+    return decodeURIComponent(p);
+  } catch {
+    return p;
+  }
+}
+
+function remotePathParts(path) {
+  return path
     .replace(/\/+$/, "")
     .replace(/\.git$/i, "")
     .split("/")
     .filter(Boolean)
-    .map(decode);
+    .map(decodeRemotePathPart);
+}
 
-  // Azure DevOps: dev.azure.com/<org>/<project>/_git/<repo>,
-  // <org>.visualstudio.com/[DefaultCollection/]<project>/_git/<repo>,
-  // ssh.dev.azure.com:v3/<org>/<project>/<repo>, vs-ssh.visualstudio.com:v3/...
-  if (host === "ssh.dev.azure.com" || host === "vs-ssh.visualstudio.com") {
-    if (parts.length !== 4 || parts[0] !== "v3") return null;
-    const [, org, project, repo] = parts;
-    const web =
-      host === "ssh.dev.azure.com"
-        ? "dev.azure.com"
-        : `${org.toLowerCase()}.visualstudio.com`;
-    return { host: web, owner: org, project, repo };
-  }
+// Azure DevOps: dev.azure.com/<org>/<project>/_git/<repo>,
+// <org>.visualstudio.com/[DefaultCollection/]<project>/_git/<repo>,
+// ssh.dev.azure.com:v3/<org>/<project>/<repo>, vs-ssh.visualstudio.com:v3/...
+function parseAzureSshRemote(host, parts) {
+  if (parts.length !== 4 || parts[0] !== "v3") return null;
+  const [, org, project, repo] = parts;
+  const web =
+    host === "ssh.dev.azure.com"
+      ? "dev.azure.com"
+      : `${org.toLowerCase()}.visualstudio.com`;
+  return { host: web, owner: org, project, repo };
+}
+
+function parseAzureHttpsRemote(host, parts) {
   const gitIdx = parts.indexOf("_git");
-  if (host === "dev.azure.com" || host.endsWith(".visualstudio.com")) {
-    if (gitIdx < 1 || gitIdx !== parts.length - 2) return null;
-    const repo = parts[gitIdx + 1];
-    if (host === "dev.azure.com") {
-      if (gitIdx !== 2) return null;
-      return { host, owner: parts[0], project: parts[1], repo };
-    }
-    const org = host.slice(0, -".visualstudio.com".length);
-    return { host, owner: org, project: parts[gitIdx - 1], repo };
+  if (gitIdx < 1 || gitIdx !== parts.length - 2) return null;
+  const repo = parts[gitIdx + 1];
+  if (host === "dev.azure.com") {
+    if (gitIdx !== 2) return null;
+    return { host, owner: parts[0], project: parts[1], repo };
   }
+  const org = host.slice(0, -".visualstudio.com".length);
+  return { host, owner: org, project: parts[gitIdx - 1], repo };
+}
 
-  // GitHub, GitLab (nested groups), Bitbucket Cloud, and self-hosted
-  // equivalents. Bitbucket Server HTTPS remotes carry an `scm/` prefix.
+// GitHub, GitLab (nested groups), Bitbucket Cloud, and self-hosted
+// equivalents. Bitbucket Server HTTPS remotes carry an `scm/` prefix.
+function parseGenericRemote(host, parts) {
   if (parts[0] === "scm" && parts.length === 3) parts.shift();
   if (host === "ssh.github.com") host = "github.com";
   if (parts.length < 2) return null;
@@ -140,6 +143,19 @@ export function parseRemoteUrl(remote) {
     owner: parts.slice(0, -1).join("/"),
     repo: parts[parts.length - 1],
   };
+}
+
+export function parseRemoteUrl(remote) {
+  if (!remote) return null;
+  const matched = remoteHostPath(remote);
+  if (!matched) return null;
+  const { host, path } = matched;
+  const parts = remotePathParts(path);
+  if (host === "ssh.dev.azure.com" || host === "vs-ssh.visualstudio.com")
+    return parseAzureSshRemote(host, parts);
+  if (host === "dev.azure.com" || host.endsWith(".visualstudio.com"))
+    return parseAzureHttpsRemote(host, parts);
+  return parseGenericRemote(host, parts);
 }
 
 export const ARM_OUTPUT_RE =
