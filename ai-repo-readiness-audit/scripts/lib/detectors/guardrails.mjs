@@ -756,6 +756,35 @@ export const CI_HINT_DIRS = [
   ".woodpecker",
 ];
 
+function hasAzurePipelineMarkers(content) {
+  return (
+    /^trigger\s*:/m.test(content) ||
+    /^pr\s*:/m.test(content) ||
+    /^stages\s*:/m.test(content) ||
+    /^extends\s*:/m.test(content)
+  );
+}
+
+function hasAzurePipelineSubstance(content) {
+  return (
+    /\bsteps\s*:/.test(content) ||
+    /\bjobs\s*:/.test(content) ||
+    /\btemplate\s*:/.test(content)
+  );
+}
+
+function matchAzurePipelines(content) {
+  if (/^pool\s*:/m.test(content) && /(vmImage|vmName)\s*:/.test(content))
+    return true;
+  const hasOn = /^(?:on|"on"|'on'|true)\s*:/m.test(content);
+  const hasRunsOn = /\bruns-on\s*:/.test(content);
+  if (!hasOn && !hasRunsOn) {
+    if (hasAzurePipelineMarkers(content) && hasAzurePipelineSubstance(content))
+      return true;
+  }
+  return false;
+}
+
 export function sniffCiYaml(content) {
   if (!content) return null;
   if (/^apiVersion:\s*tekton\.dev/m.test(content)) return "tekton";
@@ -765,22 +794,7 @@ export function sniffCiYaml(content) {
     /\bruns-on\s*:/.test(content)
   )
     return "github-actions";
-  if (/^pool\s*:/m.test(content) && /(vmImage|vmName)\s*:/.test(content))
-    return "azure-pipelines";
-  const hasOn = /^(?:on|"on"|'on'|true)\s*:/m.test(content);
-  const hasRunsOn = /\bruns-on\s*:/.test(content);
-  if (!hasOn && !hasRunsOn) {
-    const azureMarkers =
-      /^trigger\s*:/m.test(content) ||
-      /^pr\s*:/m.test(content) ||
-      /^stages\s*:/m.test(content) ||
-      /^extends\s*:/m.test(content);
-    const azureSubstance =
-      /\bsteps\s*:/.test(content) ||
-      /\bjobs\s*:/.test(content) ||
-      /\btemplate\s*:/.test(content);
-    if (azureMarkers && azureSubstance) return "azure-pipelines";
-  }
+  if (matchAzurePipelines(content)) return "azure-pipelines";
   return null;
 }
 
