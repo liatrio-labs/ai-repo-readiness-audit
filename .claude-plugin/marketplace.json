@@ -10,7 +10,7 @@
     {
       "name": "ai-repo-readiness-audit",
       "description": "Audit a git repository for AI-native readiness against the Liatrio AI Native Repo Checklist, organized as the six ARM phases (Foundations, Wayfinding, Tight Loops, Safe Passage, Handoff, Momentum). Triggers on \"audit this repo\", \"AI readiness audit\", \"AI native audit\", \"is this repo agent-ready\", or any request to evaluate a repo's agent setup (AGENTS.md / CLAUDE.md and long-form docs, skill packages, MCP config, pre-commit / CI guardrails, SAST / SCA / secrets scanning / dependency audit, code review practices, planning workflow, build and setup path, tests and coverage, secrets / update bots / workflow permissions / agent sandboxing, releases and observability, agent contributions). Writes docs/ai-native-audit.json and renders docs/ai-native-audit.html.",
-      "version": "1.1.27",
+      "version": "1.1.28",
       "source": "./ai-repo-readiness-audit",
       "strict": false,
       "skills": [
