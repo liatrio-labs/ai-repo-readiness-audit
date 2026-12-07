@@ -209,6 +209,17 @@ function valueText(v) {
         : String(v);
 }
 
+function configAnswerRow(esc, labels, [k, v]) {
+  return `<dt>${esc(labels[k] ?? k)}</dt><dd>${esc(answerText(k, v))}</dd>`;
+}
+
+function configPathRow(esc, [k, e]) {
+  const list = e.paths?.length
+    ? e.paths.map((p) => `<code>${esc(p)}</code>`).join(", ")
+    : "none";
+  return `<dt><code>${esc(k)}</code></dt><dd>${list} <span class="config-mode">${e.replace ? "replaces built-in" : "added"}</span></dd>`;
+}
+
 function buildHeaderMeta(findings, deterministic) {
   const generatedAt = findings.generated_at
     ? new Date(findings.generated_at).toLocaleString(undefined, {
@@ -789,10 +800,7 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
       ? group(
           "Answers",
           `<dl>${configAnswers
-            .map(
-              ([k, v]) =>
-                `<dt>${esc(ANSWER_LABEL[k] ?? k)}</dt><dd>${esc(answerText(k, v))}</dd>`,
-            )
+            .map((row) => configAnswerRow(esc, ANSWER_LABEL, row))
             .join("")}</dl>`,
         )
       : "";
@@ -800,12 +808,7 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
       ? group(
           "Search paths",
           `<dl>${configPaths
-            .map(([k, e]) => {
-              const list = e.paths?.length
-                ? e.paths.map((p) => `<code>${esc(p)}</code>`).join(", ")
-                : "none";
-              return `<dt><code>${esc(k)}</code></dt><dd>${list} <span class="config-mode">${e.replace ? "replaces built-in" : "added"}</span></dd>`;
-            })
+            .map((row) => configPathRow(esc, row))
             .join("")}</dl>`,
         )
       : "";
@@ -822,7 +825,6 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
         return `<li><span class="config-status s-${statusKey(c.status)}" title="Scanner verdict: ${esc(statusLabel(c.status))}">${icon(statusKey(c.status))}<span class="sr">${esc(statusLabel(c.status))}</span></span><span><a href="#check-${esc(n)}"><span class="check-num">#${esc(n)}</span> ${esc(c.title)}</a>${reason}</span></li>`;
       })
       .join("");
-    // Collapsed by default: the list can grow long, and the rows below already carry each reason.
     const skipsGroup = skipIds.length
       ? `
       <details class="config-group config-skips">
@@ -848,7 +850,6 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
           `<ul class="config-discrepancies">${discrepancyItems}</ul>`,
         )
       : "";
-    // A long list (e.g. every key missing from an old config) starts collapsed.
     const warnings = configWarnings.length
       ? `
     <details class="config-warnings"${configWarnings.length <= 5 ? " open" : ""}>
