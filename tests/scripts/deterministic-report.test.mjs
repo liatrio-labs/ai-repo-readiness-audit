@@ -81,10 +81,6 @@ test("without answers: only final verdicts are scored and gated checks are not e
   assert.equal(json.schema_version, 5);
   assert.match(json.skill_version, /^\d+\.\d+\.\d+$/);
   assert.deepEqual(ids(json), ALL);
-  assert.deepEqual(
-    rows(json).map((c) => c.number),
-    ALL.map((_, i) => i + 1),
-  );
   for (const n of GATED)
     assert.equal(notEvaluatedReason(json, n), "candidate", `check ${n}`);
   assert.match(

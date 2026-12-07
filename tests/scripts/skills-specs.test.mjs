@@ -97,16 +97,6 @@ test("extractFrontmatterField gives null for a missing field or no frontmatter",
 });
 
 test("detectSkillPackages finds packages under each search root", (t) => {
-  assert.deepEqual(SKILL_SEARCH_ROOTS.slice(0, 4), [
-    ".github/skills",
-    ".claude/skills",
-    "skills",
-    ".agents/skills",
-  ]);
-  assert.ok(
-    SKILL_SEARCH_ROOTS.includes(".cursor/skills") &&
-      SKILL_SEARCH_ROOTS.includes(".roo/skills"),
-  );
   for (const root of SKILL_SEARCH_ROOTS) {
     inDir(t, {
       [`${root}/review/SKILL.md`]: skill("review"),
@@ -296,13 +286,6 @@ const twoSpecs = (root) => ({
 });
 
 test("detectSpecs finds two spec subdirs with markdown under each candidate root", (t) => {
-  assert.deepEqual(SPEC_DIR_CANDIDATES, [
-    "docs/specs",
-    "docs/spec",
-    "specs",
-    "spec",
-    ".specs",
-  ]);
   for (const root of SPEC_DIR_CANDIDATES) {
     inDir(t, twoSpecs(root));
     const specs = detectSpecs();

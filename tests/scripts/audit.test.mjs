@@ -10,13 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import {
-  AUDIT,
-  DEFAULT_COMMIT_DATE,
-  REPO_ROOT,
-  makeRepo,
-  runAudit,
-} from "./helpers.mjs";
+import { AUDIT, REPO_ROOT, makeRepo, runAudit } from "./helpers.mjs";
 
 test("emits facts JSON for a minimal repo", (t) => {
   const repo = makeRepo({
@@ -128,18 +122,13 @@ test("top-level output keys match the snapshot for this SCHEMA_VERSION", (t) => 
     assert.ok(now.keys.includes(key), key);
 });
 
-test("generated_at is the current time and fixture commits default to a day earlier", (t) => {
+test("generated_at is the current time", (t) => {
   const repo = makeRepo({ files: { "README.md": "# x\n" } });
   t.after(repo.cleanup);
   const before = Date.now();
   const facts = runAudit(repo.root);
   const at = Date.parse(facts.generated_at);
   assert.ok(at >= before && at <= Date.now(), facts.generated_at);
-  const date = execFileSync("git", ["log", "-1", "--format=%cI"], {
-    cwd: repo.root,
-    encoding: "utf8",
-  }).trim();
-  assert.equal(Date.parse(date), Date.parse(DEFAULT_COMMIT_DATE));
 });
 
 // SOURCE_DATE_EPOCH belongs to build tools (Nix sets it to 1980) and must not

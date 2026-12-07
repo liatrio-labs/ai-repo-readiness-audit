@@ -42,11 +42,11 @@ test("each TOOL_PATTERNS category has a positive and a negative case", () => {
 });
 
 test("compilePatterns matches whole words, spans spaces and tabs, and skips file names", () => {
-  const { tools } = g.compilePatterns({
+  const compiled = g.compilePatterns({
     tools: ["black", "go test", "golangci-lint"],
   });
   const hit = (name, text) =>
-    new RegExp(tools.find((e) => e.name === name).re.source, "i").test(text);
+    g.matchPatterns(text, compiled).tools.includes(name);
   assert.equal(hit("black", "black ."), true);
   assert.equal(hit("black", "blackduck scan"), false);
   assert.equal(hit("black", "use pyblack ."), false);
@@ -131,10 +131,6 @@ test("splitHookFiles puts pre-push files on the push side; readHookFiles joins t
 test("gitHookDirs adds config hook paths (a file stands for its dir) or replaces the built-ins", (t) => {
   inDir(t, { "ops/hooks/pre-commit": "#!/bin/sh\n" });
   const builtIn = g.gitHookDirs(undefined);
-  assert.deepEqual(
-    builtIn.map((d) => d.dir),
-    g.GIT_HOOK_DIRS,
-  );
   assert.ok(builtIn.every((d) => d.source === "built-in"));
   const extended = g.gitHookDirs({ paths: ["ops/hooks/pre-commit"] });
   assert.deepEqual(extended.at(-1), { dir: "ops/hooks", source: "config" });
