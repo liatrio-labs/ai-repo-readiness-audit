@@ -1205,69 +1205,76 @@ function collectPreCommitSources(frameworks) {
   return sources;
 }
 
-export function buildSecurityGates(preCommit, ci, { paths = {} } = {}) {
-  const workflowTriggers = [];
-  const allCiFiles = [...ci.workflows, ...ci.other_provider_files];
-  for (const w of allCiFiles) {
+function pushBranchLimitFields(content, provider, normalizedEvents) {
+  if (!normalizedEvents.includes("push") || provider === "github-actions")
+    return { push_branch_limited: false };
+  const p = pushBranchLimited(content, provider);
+  return {
+    push_branch_limited: p.limited,
+    ...(p.uncertain ? { push_branch_uncertain: true } : {}),
+  };
+}
+
+function collectWorkflowTriggers(ciFiles) {
+  return ciFiles.map((w) => {
     const content = readSafe(w.path) ?? "";
     const trig = extractTriggers(content, w.provider);
-    workflowTriggers.push({
+    return {
       path: w.path,
       provider: w.provider,
       raw_events: trig.raw_events,
       normalized_events: trig.normalized_events,
-      ...(() => {
-        if (
-          !trig.normalized_events.includes("push") ||
-          w.provider === "github-actions"
-        )
-          return { push_branch_limited: false };
-        const p = pushBranchLimited(content, w.provider);
-        return {
-          push_branch_limited: p.limited,
-          ...(p.uncertain ? { push_branch_uncertain: true } : {}),
-        };
-      })(),
-    });
-  }
-  const unionEvents = [
-    ...new Set(workflowTriggers.flatMap((w) => w.normalized_events)),
-  ];
-  const unionRawEvents = [
-    ...new Set(workflowTriggers.flatMap((w) => w.raw_events)),
-  ];
+      ...pushBranchLimitFields(content, w.provider, trig.normalized_events),
+    };
+  });
+}
 
-  const ciSources = [];
-  for (const w of allCiFiles) {
+function collectCiSecuritySources(ciFiles) {
+  const sources = [];
+  for (const w of ciFiles) {
     const sec = classifySecurity(ciText(w.path, w.provider));
-    if (hasSecurityTools(sec)) {
-      ciSources.push({
+    if (hasSecurityTools(sec))
+      sources.push({
         source: "ci",
         path: w.path,
         provider: w.provider,
         security_tools: sec,
       });
-    }
   }
-  const preCommitSources = collectPreCommitSources(preCommit.frameworks);
+  return sources;
+}
 
-  const allSources = [...ciSources, ...preCommitSources];
-  const buildCategory = (cat) => {
-    const tools = new Set();
-    const sources = [];
-    for (const s of allSources) {
-      const found = s.security_tools[cat] || [];
-      if (found.length === 0) continue;
-      for (const t of found) tools.add(t);
-      sources.push({ source: s.source, path: s.path, tools: found });
-    }
-    return { detected: tools.size > 0, tools: [...tools], sources };
-  };
+function securityCategory(allSources, cat) {
+  const tools = new Set();
+  const sources = [];
+  for (const s of allSources) {
+    const found = s.security_tools[cat] || [];
+    if (found.length === 0) continue;
+    for (const t of found) tools.add(t);
+    sources.push({ source: s.source, path: s.path, tools: found });
+  }
+  return { detected: tools.size > 0, tools: [...tools], sources };
+}
 
-  const findFirst = (paths) => {
-    for (const p of paths) if (isFile(p)) return toPosix(p);
-    return null;
+function annotatedSecurityCategory(
+  allSources,
+  cat,
+  annotate,
+  workflowTriggers,
+) {
+  const gate = securityCategory(allSources, cat);
+  return {
+    ...gate,
+    sources: annotate(gate.sources, workflowTriggers),
   };
+}
+
+function findFirstFile(paths) {
+  for (const p of paths) if (isFile(p)) return toPosix(p);
+  return null;
+}
+
+function requiredChecksSignals(paths = {}) {
   const codeowners =
     findCodeowners(paths.codeowners, [
       "CODEOWNERS",
@@ -1276,8 +1283,7 @@ export function buildSecurityGates(preCommit, ci, { paths = {} } = {}) {
       ".gitlab/CODEOWNERS",
       ".bitbucket/CODEOWNERS",
     ])?.path ?? null;
-  const ownersFiles = detectOwnersFiles({ codeowners: paths.codeowners });
-  const settingsYml = findFirst([
+  const settingsYml = findFirstFile([
     ".github/settings.yml",
     ".github/settings.yaml",
   ]);
@@ -1285,11 +1291,11 @@ export function buildSecurityGates(preCommit, ci, { paths = {} } = {}) {
   const declared = settingsYml
     ? declaredRequiredChecks(readSafe(settingsYml) ?? "", branch)
     : null;
-  const dependabot = findFirst([
+  const dependabot = findFirstFile([
     ".github/dependabot.yml",
     ".github/dependabot.yaml",
   ]);
-  const renovate = findFirst([
+  const renovate = findFirstFile([
     "renovate.json",
     "renovate.json5",
     ".renovaterc",
@@ -1297,62 +1303,82 @@ export function buildSecurityGates(preCommit, ci, { paths = {} } = {}) {
     ".github/renovate.json",
     ".github/renovate.json5",
   ]);
+  return {
+    codeowners: { exists: codeowners !== null, path: codeowners },
+    github_settings_yml: {
+      exists: settingsYml !== null,
+      path: settingsYml,
+      branch,
+      branch_entry: declared?.entry ?? false,
+      required_checks: declared?.checks ?? null,
+    },
+    dependabot_config: { exists: dependabot !== null, path: dependabot },
+    renovate_config: { exists: renovate !== null, path: renovate },
+    owners_files: detectOwnersFiles({ codeowners: paths.codeowners }),
+  };
+}
 
-  const workflowTimeouts = [];
-  for (const w of allCiFiles) {
+function collectWorkflowTimeouts(ciFiles) {
+  const timeouts = [];
+  for (const w of ciFiles) {
     const content = readSafe(w.path) ?? "";
     const values = extractTimeouts(content, w.provider);
     if (values.length === 0) continue;
-    workflowTimeouts.push({
+    timeouts.push({
       path: w.path,
       provider: w.provider,
       values: values.map((v) => v.minutes),
       values_detail: values,
     });
   }
+  return timeouts;
+}
 
+function ciLifecycle(ciFiles, workflowTriggers) {
+  const unionEvents = [
+    ...new Set(workflowTriggers.flatMap((w) => w.normalized_events)),
+  ];
+  const unionRawEvents = [
+    ...new Set(workflowTriggers.flatMap((w) => w.raw_events)),
+  ];
   return {
-    ci_lifecycle: {
-      providers: [...new Set(allCiFiles.map((w) => w.provider))],
-      workflows: workflowTriggers,
-      union_events: unionEvents,
-      union_raw_events: unionRawEvents,
-      has_push: unionEvents.includes("push"),
-      has_pull_request: unionEvents.includes("pull_request"),
-      has_merge_group: unionEvents.includes("merge_group"),
-      has_schedule: unionEvents.includes("schedule"),
-      has_manual: unionEvents.includes("manual"),
-    },
-    sast: (() => {
-      const sast = buildCategory("sast");
-      return {
-        ...sast,
-        sources: annotateSastSources(sast.sources, workflowTriggers),
-      };
-    })(),
-    dast: (() => {
-      const dast = buildCategory("dast");
-      return {
-        ...dast,
-        sources: annotateDastSources(dast.sources, workflowTriggers),
-      };
-    })(),
-    sca: buildCategory("sca"),
-    secrets_scanning: buildCategory("secrets"),
-    dependency_audit: buildCategory("dep_audit"),
-    required_checks_signals: {
-      codeowners: { exists: codeowners !== null, path: codeowners },
-      github_settings_yml: {
-        exists: settingsYml !== null,
-        path: settingsYml,
-        branch,
-        branch_entry: declared?.entry ?? false,
-        required_checks: declared?.checks ?? null,
-      },
-      dependabot_config: { exists: dependabot !== null, path: dependabot },
-      renovate_config: { exists: renovate !== null, path: renovate },
-      owners_files: ownersFiles,
-    },
-    workflow_timeouts: workflowTimeouts,
+    providers: [...new Set(ciFiles.map((w) => w.provider))],
+    workflows: workflowTriggers,
+    union_events: unionEvents,
+    union_raw_events: unionRawEvents,
+    has_push: unionEvents.includes("push"),
+    has_pull_request: unionEvents.includes("pull_request"),
+    has_merge_group: unionEvents.includes("merge_group"),
+    has_schedule: unionEvents.includes("schedule"),
+    has_manual: unionEvents.includes("manual"),
+  };
+}
+
+export function buildSecurityGates(preCommit, ci, { paths = {} } = {}) {
+  const allCiFiles = [...ci.workflows, ...ci.other_provider_files];
+  const workflowTriggers = collectWorkflowTriggers(allCiFiles);
+  const allSources = [
+    ...collectCiSecuritySources(allCiFiles),
+    ...collectPreCommitSources(preCommit.frameworks),
+  ];
+  return {
+    ci_lifecycle: ciLifecycle(allCiFiles, workflowTriggers),
+    sast: annotatedSecurityCategory(
+      allSources,
+      "sast",
+      annotateSastSources,
+      workflowTriggers,
+    ),
+    dast: annotatedSecurityCategory(
+      allSources,
+      "dast",
+      annotateDastSources,
+      workflowTriggers,
+    ),
+    sca: securityCategory(allSources, "sca"),
+    secrets_scanning: securityCategory(allSources, "secrets"),
+    dependency_audit: securityCategory(allSources, "dep_audit"),
+    required_checks_signals: requiredChecksSignals(paths),
+    workflow_timeouts: collectWorkflowTimeouts(allCiFiles),
   };
 }
