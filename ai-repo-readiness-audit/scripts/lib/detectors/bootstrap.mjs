@@ -283,7 +283,40 @@ function defLine(file, runner, name) {
 const runCmd = (runner, name) =>
   runner === "npm" ? `npm run ${name}` : `${runner} ${name}`;
 
-function rawEntries(files, tracked, taskRunners) {
+function flatCommands(v) {
+  return typeof v === "string"
+    ? [v]
+    : Array.isArray(v)
+      ? [v.filter((s) => typeof s === "string").join(" ")]
+      : v && typeof v === "object"
+        ? Object.values(v).flatMap(flatCommands)
+        : [];
+}
+
+function pushJsonEntry(out, path, kind, label, commands, extra) {
+  const src = (readSafe(path) ?? "").split(/\r?\n/);
+  const lineOfCmd = (c) =>
+    src.findIndex((s) =>
+      s.includes(JSON.stringify(c).slice(1, 41).replace(/"$/, "")),
+    ) + 1 || 1;
+  const lines = commands.map((c) => ({
+    file: path,
+    line: lineOfCmd(c),
+    text: c,
+  }));
+  if (lines.length)
+    out.push({
+      id: `${path}#${label}`,
+      kind,
+      path,
+      line: lines[0].line,
+      label: `${path} ${label}`,
+      lines,
+      ...extra,
+    });
+}
+
+function setupScriptEntries(files) {
   const out = [];
   for (const path of files.filter((p) => SETUP_SCRIPT_RE.test(p))) {
     const lines = logicalLines(readSafe(path) ?? "").map((l) => ({
@@ -301,6 +334,11 @@ function rawEntries(files, tracked, taskRunners) {
       lines,
     });
   }
+  return out;
+}
+
+function setupTargetEntries(taskRunners) {
+  const out = [];
   for (const r of taskRunners ?? []) {
     for (const name of Object.keys(r.targets).filter((n) =>
       SETUP_TARGET_RE.test(n),
@@ -335,67 +373,47 @@ function rawEntries(files, tracked, taskRunners) {
       });
     }
   }
-  const jsonEntry = (path, kind, label, commands, extra) => {
-    const src = (readSafe(path) ?? "").split(/\r?\n/);
-    const lineOfCmd = (c) =>
-      src.findIndex((s) =>
-        s.includes(JSON.stringify(c).slice(1, 41).replace(/"$/, "")),
-      ) + 1 || 1;
-    const lines = commands.map((c) => ({
-      file: path,
-      line: lineOfCmd(c),
-      text: c,
-    }));
-    if (lines.length)
-      out.push({
-        id: `${path}#${label}`,
-        kind,
-        path,
-        line: lines[0].line,
-        label: `${path} ${label}`,
-        lines,
-        ...extra,
-      });
-  };
-  const flat = (v) =>
-    typeof v === "string"
-      ? [v]
-      : Array.isArray(v)
-        ? [v.filter((s) => typeof s === "string").join(" ")]
-        : v && typeof v === "object"
-          ? Object.values(v).flatMap(flat)
-          : [];
+  return out;
+}
+
+function sessionStartCommands(j) {
+  return [j?.hooks?.SessionStart ?? []]
+    .flat()
+    .flatMap((e) => [
+      e?.command,
+      ...(Array.isArray(e?.hooks) ? e.hooks.map((h) => h?.command) : []),
+    ])
+    .filter((c) => typeof c === "string");
+}
+
+function appendConfigEntries(out, files, tracked) {
   for (const path of files.filter((p) => DEVCONTAINER_RE.test(p)).slice(0, 3)) {
     const j = parseJsonc(readSafe(path));
     for (const key of LIFECYCLE)
-      jsonEntry(path, "devcontainer", key, flat(j?.[key]), {
+      pushJsonEntry(out, path, "devcontainer", key, flatCommands(j?.[key]), {
         cloud_agent: false,
         docker: true,
       });
   }
   if (tracked.has(".claude/settings.json")) {
     const j = parseJsonc(readSafe(".claude/settings.json"));
-    const hooks = [j?.hooks?.SessionStart ?? []]
-      .flat()
-      .flatMap((e) => [
-        e?.command,
-        ...(Array.isArray(e?.hooks) ? e.hooks.map((h) => h?.command) : []),
-      ]);
-    jsonEntry(
+    pushJsonEntry(
+      out,
       ".claude/settings.json",
       "claude-session-start",
       "SessionStart hook",
-      hooks.filter((c) => typeof c === "string"),
+      sessionStartCommands(j),
       { cloud_agent: true, docker: false },
     );
   }
   if (tracked.has(".cursor/environment.json")) {
     const j = parseJsonc(readSafe(".cursor/environment.json"));
-    jsonEntry(
+    pushJsonEntry(
+      out,
       ".cursor/environment.json",
       "cursor-install",
       "install",
-      flat(j?.install),
+      flatCommands(j?.install),
       { cloud_agent: true, docker: false },
     );
   }
@@ -416,6 +434,14 @@ function rawEntries(files, tracked, taskRunners) {
       setup_action: SETUP_ACTION_RE.test(readSafe(path) ?? ""),
     });
   }
+}
+
+function rawEntries(files, tracked, taskRunners) {
+  const out = [
+    ...setupScriptEntries(files),
+    ...setupTargetEntries(taskRunners),
+  ];
+  appendConfigEntries(out, files, tracked);
   return out;
 }
 
