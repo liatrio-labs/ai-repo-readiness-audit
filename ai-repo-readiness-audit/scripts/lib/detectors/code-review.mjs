@@ -430,49 +430,71 @@ export function detectReviewDimensions(
   return { sources_scanned: sources, dimensions: dims, hits };
 }
 
-export function detectCodeReview(
-  ciWorkflows,
-  agentsMdName = null,
-  { codeowners } = {},
-) {
-  const PR_TEMPLATE_FILES = [
-    [".github", "pull_request_template.md"],
-    ["docs", "pull_request_template.md"],
-    [".", "pull_request_template.md"],
-    [".azuredevops", "pull_request_template.md"],
-    [".vsts", "pull_request_template.md"],
-  ];
-  const PR_TEMPLATE_DIRS = [
-    [".github", "pull_request_template"],
-    ["docs", "pull_request_template"],
-    [".", "pull_request_template"],
-    [".gitlab", "merge_request_templates"],
-  ];
-  const relPath = (dir, name) => toPosix(dir === "." ? name : `${dir}/${name}`);
+const PR_TEMPLATE_FILES = [
+  [".github", "pull_request_template.md"],
+  ["docs", "pull_request_template.md"],
+  [".", "pull_request_template.md"],
+  [".azuredevops", "pull_request_template.md"],
+  [".vsts", "pull_request_template.md"],
+];
 
+const PR_TEMPLATE_DIRS = [
+  [".github", "pull_request_template"],
+  ["docs", "pull_request_template"],
+  [".", "pull_request_template"],
+  [".gitlab", "merge_request_templates"],
+];
+
+const AI_REVIEW_CONFIG_PATHS = [
+  { path: ".coderabbit.yaml", tool: "coderabbit" },
+  { path: ".coderabbit.yml", tool: "coderabbit" },
+  { path: ".coderabbit.json", tool: "coderabbit" },
+  { path: "reviewpad.yml", tool: "reviewpad" },
+  { path: ".reviewpad.yml", tool: "reviewpad" },
+  { path: ".ellipsis.yml", tool: "ellipsis" },
+  { path: ".ellipsis.yaml", tool: "ellipsis" },
+];
+
+function prTemplateRelPath(dir, name) {
+  return toPosix(dir === "." ? name : `${dir}/${name}`);
+}
+
+function collectPrTemplateSingles() {
   const singleFiles = [];
   for (const [dir, name] of PR_TEMPLATE_FILES) {
     const hit = findByName(dir, name);
-    if (hit && isFile(relPath(dir, hit.name)))
-      singleFiles.push(relPath(dir, hit.name));
+    if (hit && isFile(prTemplateRelPath(dir, hit.name)))
+      singleFiles.push(prTemplateRelPath(dir, hit.name));
   }
+  return singleFiles;
+}
+
+function markdownFilesInDir(full) {
+  try {
+    const files = [];
+    for (const f of listDir(full).sort()) {
+      if (/\.(md|markdown)$/i.test(f) && isFile(`${full}/${f}`))
+        files.push(`${full}/${f}`);
+    }
+    return files;
+  } catch {
+    return [];
+  }
+}
+
+function collectPrTemplateDirs() {
   const templateDirs = [];
   for (const [dir, name] of PR_TEMPLATE_DIRS) {
     const hit = findByName(dir, name);
-    if (!hit || !isDir(relPath(dir, hit.name))) continue;
-    const full = relPath(dir, hit.name);
-    const files = [];
-    try {
-      for (const f of listDir(full).sort()) {
-        if (/\.(md|markdown)$/i.test(f) && isFile(`${full}/${f}`))
-          files.push(`${full}/${f}`);
-      }
-    } catch {
-      /* ignore */
-    }
+    if (!hit || !isDir(prTemplateRelPath(dir, hit.name))) continue;
+    const full = prTemplateRelPath(dir, hit.name);
+    const files = markdownFilesInDir(full);
     if (files.length > 0) templateDirs.push({ path: full, files });
   }
+  return templateDirs;
+}
 
+function buildPrTemplate(singleFiles, templateDirs) {
   const templatePaths = [
     ...singleFiles,
     ...templateDirs.flatMap((d) => d.files),
@@ -481,46 +503,48 @@ export function detectCodeReview(
     ...templatePrompts(templatePaths),
     sections: templateSections(templatePaths),
   };
-  let prTemplate = {
-    exists: false,
-    path: null,
-    multiple_templates_dir: false,
-    template_paths: [],
-    ...prompts,
-  };
-  if (singleFiles.length > 0) {
-    prTemplate = {
+  if (singleFiles.length > 0)
+    return {
       exists: true,
       path: singleFiles[0],
       multiple_templates_dir: false,
       template_paths: templatePaths,
       ...prompts,
     };
-  } else if (templateDirs.length > 0) {
-    prTemplate = {
+  if (templateDirs.length > 0)
+    return {
       exists: true,
       path: templateDirs[0].path,
       multiple_templates_dir: true,
       template_paths: templatePaths,
       ...prompts,
     };
-  }
+  return {
+    exists: false,
+    path: null,
+    multiple_templates_dir: false,
+    template_paths: [],
+    ...prompts,
+  };
+}
 
-  const AI_REVIEW_CONFIG_PATHS = [
-    { path: ".coderabbit.yaml", tool: "coderabbit" },
-    { path: ".coderabbit.yml", tool: "coderabbit" },
-    { path: ".coderabbit.json", tool: "coderabbit" },
-    { path: "reviewpad.yml", tool: "reviewpad" },
-    { path: ".reviewpad.yml", tool: "reviewpad" },
-    { path: ".ellipsis.yml", tool: "ellipsis" },
-    { path: ".ellipsis.yaml", tool: "ellipsis" },
-  ];
-
+function detectAiReviewTools() {
   const aiReviewTools = [];
   for (const { path, tool } of AI_REVIEW_CONFIG_PATHS) {
     if (isFile(path)) aiReviewTools.push({ tool, path: toPosix(path) });
   }
+  return aiReviewTools;
+}
 
+export function detectCodeReview(
+  ciWorkflows,
+  agentsMdName = null,
+  { codeowners } = {},
+) {
+  const singleFiles = collectPrTemplateSingles();
+  const templateDirs = collectPrTemplateDirs();
+  const prTemplate = buildPrTemplate(singleFiles, templateDirs);
+  const aiReviewTools = detectAiReviewTools();
   const aiReviewWorkflows = detectAiReviewWorkflows(
     ciWorkflows ?? { workflows: [] },
   );
