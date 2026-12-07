@@ -187,65 +187,85 @@ function unpinnedRequirements(text) {
   return out;
 }
 
+function floatingNpmOrComposer(name, text, lines, at) {
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return;
+  }
+  const npm = name === "package.json";
+  for (const key of npm
+    ? ["dependencies", "devDependencies", "optionalDependencies"]
+    : ["require", "require-dev"]) {
+    for (const [dep, v] of Object.entries(json?.[key] ?? {})) {
+      if (
+        typeof v !== "string" ||
+        (!npm && (dep === "php" || dep.startsWith("ext-")))
+      )
+        continue;
+      const spec = v.trim();
+      const floats = npm
+        ? /^(latest|next|\*|x)?$/i.test(spec)
+        : spec === "*" || spec.startsWith("dev-");
+      if (floats) at(lineOf(lines, `"${dep}"`), `${dep}: ${spec || '""'}`);
+    }
+  }
+}
+
+function floatingPomXml(lines, at) {
+  let depth = 0;
+  lines.forEach((l, i) => {
+    if (/<(dependency|parent|plugin)>/.test(l)) depth++;
+    const m =
+      depth > 0 &&
+      l.match(/<version>\s*([^<]*-SNAPSHOT|LATEST|RELEASE)\s*<\/version>/);
+    if (m) at(i + 1, m[1]);
+    if (/<\/(dependency|parent|plugin)>/.test(l))
+      depth = Math.max(0, depth - 1);
+  });
+}
+
+function floatingGradle(lines, at) {
+  lines.forEach((l, i) => {
+    const m = l.match(
+      /["']([\w.-]+:[\w.-]+:(?:[^"']*\+|[^"']*-SNAPSHOT|latest\.\w+))["']/,
+    );
+    if (m) at(i + 1, m[1]);
+  });
+}
+
+function floatingCargoToml(lines, at) {
+  lines.forEach((l, i) => {
+    if (/^\s*[\w-]+\s*=\s*"\*"|\bversion\s*=\s*"\*"/.test(l))
+      at(i + 1, l.trim());
+  });
+}
+
+function floatingDotnetProj(lines, at) {
+  lines.forEach((l, i) => {
+    const m = l.match(
+      /<PackageReference\b[^>]*\bInclude="([^"]+)"[^>]*\bVersion="([^"]*\*[^"]*)"/,
+    );
+    if (m) at(i + 1, `${m[1]} ${m[2]}`);
+  });
+}
+
 function floatingIn(path, text) {
   const name = base(path);
   const lines = text.split(/\r?\n/);
   const hits = [];
   const at = (line, spec) => hits.push({ path, line, spec: spec.slice(0, 60) });
   if (name === "package.json" || name === "composer.json") {
-    let json;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      return hits;
-    }
-    const npm = name === "package.json";
-    for (const key of npm
-      ? ["dependencies", "devDependencies", "optionalDependencies"]
-      : ["require", "require-dev"]) {
-      for (const [dep, v] of Object.entries(json?.[key] ?? {})) {
-        if (
-          typeof v !== "string" ||
-          (!npm && (dep === "php" || dep.startsWith("ext-")))
-        )
-          continue;
-        const spec = v.trim();
-        const floats = npm
-          ? /^(latest|next|\*|x)?$/i.test(spec)
-          : spec === "*" || spec.startsWith("dev-");
-        if (floats) at(lineOf(lines, `"${dep}"`), `${dep}: ${spec || '""'}`);
-      }
-    }
+    floatingNpmOrComposer(name, text, lines, at);
   } else if (name === "pom.xml") {
-    let depth = 0;
-    lines.forEach((l, i) => {
-      if (/<(dependency|parent|plugin)>/.test(l)) depth++;
-      const m =
-        depth > 0 &&
-        l.match(/<version>\s*([^<]*-SNAPSHOT|LATEST|RELEASE)\s*<\/version>/);
-      if (m) at(i + 1, m[1]);
-      if (/<\/(dependency|parent|plugin)>/.test(l))
-        depth = Math.max(0, depth - 1);
-    });
+    floatingPomXml(lines, at);
   } else if (/^build\.gradle(\.kts)?$/.test(name)) {
-    lines.forEach((l, i) => {
-      const m = l.match(
-        /["']([\w.-]+:[\w.-]+:(?:[^"']*\+|[^"']*-SNAPSHOT|latest\.\w+))["']/,
-      );
-      if (m) at(i + 1, m[1]);
-    });
+    floatingGradle(lines, at);
   } else if (name === "Cargo.toml") {
-    lines.forEach((l, i) => {
-      if (/^\s*[\w-]+\s*=\s*"\*"|\bversion\s*=\s*"\*"/.test(l))
-        at(i + 1, l.trim());
-    });
+    floatingCargoToml(lines, at);
   } else if (/\.(cs|fs|vb)proj$/.test(name)) {
-    lines.forEach((l, i) => {
-      const m = l.match(
-        /<PackageReference\b[^>]*\bInclude="([^"]+)"[^>]*\bVersion="([^"]*\*[^"]*)"/,
-      );
-      if (m) at(i + 1, `${m[1]} ${m[2]}`);
-    });
+    floatingDotnetProj(lines, at);
   }
   return hits;
 }
