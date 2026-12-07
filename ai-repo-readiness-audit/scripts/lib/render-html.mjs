@@ -83,13 +83,18 @@ function buildPhasesModel(rowsById) {
   });
 }
 
-
-function computeOverallTallies(checks, statuses, summary, summaryWithoutSkips, warn) {
+function computeOverallTallies(
+  checks,
+  statuses,
+  summary,
+  summaryWithoutSkips,
+  warn,
+) {
   const overallOf = (applySkips, counts, name) => {
     const t = tally(checks, applySkips);
-    const mismatch = statuses.filter(
-      (s) => counts?.[s.key] != null && counts[s.key] !== t[s.key],
-    ).map((s) => `${s.key} ${counts[s.key]} → ${t[s.key]}`);
+    const mismatch = statuses
+      .filter((s) => counts?.[s.key] != null && counts[s.key] !== t[s.key])
+      .map((s) => `${s.key} ${counts[s.key]} → ${t[s.key]}`);
     if (mismatch.length) {
       warn(
         `render-report: ${name} counts disagree with checks[]; using checks[] (${mismatch.join(", ")})`,
@@ -98,7 +103,11 @@ function computeOverallTallies(checks, statuses, summary, summaryWithoutSkips, w
     return t;
   };
   const overall = overallOf(true, summary, "summary");
-  const overallAll = overallOf(false, summaryWithoutSkips, "summary_without_skips");
+  const overallAll = overallOf(
+    false,
+    summaryWithoutSkips,
+    "summary_without_skips",
+  );
   return {
     overall,
     overallAll,
@@ -139,7 +148,6 @@ function buildScopeMeta(scopeItems) {
     };
   });
 }
-
 
 function buildConfigPanelState(findings, checks, notEvaluated) {
   const configBlock =
@@ -201,7 +209,6 @@ function valueText(v) {
         : String(v);
 }
 
-
 function buildHeaderMeta(findings, deterministic) {
   const generatedAt = findings.generated_at
     ? new Date(findings.generated_at).toLocaleString(undefined, {
@@ -217,6 +224,80 @@ function buildHeaderMeta(findings, deterministic) {
     (findings.target_harnesses ?? []).join(", ") ||
     (deterministic ? "not passed" : "—");
   return { generatedAt, skillVersion, harnesses };
+}
+
+function prepareReportInputs(findings) {
+  const checks = (findings.checks ?? []).map(enrichCheck);
+  const summary = findings.summary ?? {};
+  const deterministic = findings.mode === "deterministic";
+  const scopeItems = findings.scope ?? [];
+  const repoName = scopeItems[0] ?? "";
+  return { checks, summary, deterministic, scopeItems, repoName };
+}
+
+function findPathFocus(phases) {
+  const openPhase = phases.find((p) => p.t.fail > 0 || p.t.partial > 0) ?? null;
+  const pathCheck = openPhase
+    ? (openPhase.criteria
+        .flatMap((cr) => cr.list)
+        .find((c) => isActionableStatus(c) && !isSkipped(c)) ?? null)
+    : null;
+  return { openPhase, pathCheck };
+}
+
+function buildLegendStatuses(
+  summaryStatuses,
+  notEval,
+  skip,
+  notEvaluated,
+  skipIds,
+) {
+  return [
+    ...summaryStatuses,
+    ...(notEvaluated.length ? [notEval] : []),
+    ...(skipIds.length ? [skip] : []),
+  ];
+}
+
+function whenNonEmpty(list, html) {
+  return list.length ? html : "";
+}
+
+function buildReportFragments({
+  repoName,
+  deterministic,
+  skillVersion,
+  hasConfigPanel,
+  configPath,
+  hasSkips,
+  viewSwitch,
+  narrative,
+  notEvaluatedCount,
+  esc,
+}) {
+  return {
+    titlePrefix: repoName ? `${esc(repoName)} — ` : "",
+    eyebrow: `AI native repo audit${deterministic ? " · Deterministic" : ""}`,
+    heading: esc(repoName || "Repository"),
+    skillVersionRow: skillVersion
+      ? `
+      <div><dt>Version</dt><dd>${esc(skillVersion)}</dd></div>`
+      : "",
+    configMetaRow: hasConfigPanel
+      ? `<div><dt>Config</dt><dd><a href="#config">${esc(configPath)}</a></dd></div>`
+      : "",
+    viewSwitchSlot: hasSkips ? viewSwitch : "",
+    narrativeHtml: narrative
+      ? `<p class="narrative">${esc(narrative)}</p>`
+      : "",
+    footerExtra:
+      (notEvaluatedCount
+        ? " Not-evaluated checks count toward no score."
+        : "") +
+      (hasSkips
+        ? ` Checks skipped in ${esc(configPath)} keep their verdict and count toward no score unless All checks is chosen.`
+        : ""),
+  };
 }
 
 export function buildHtml(findings, { warn = () => {} } = {}) {
@@ -351,9 +432,8 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
 
   // ── data preparation ──────────────────────────────────────────────────────────
 
-  const checks = (findings.checks ?? []).map(enrichCheck);
-  const summary = findings.summary ?? {};
-  const deterministic = findings.mode === "deterministic";
+  const { checks, summary, deterministic, scopeItems, repoName } =
+    prepareReportInputs(findings);
 
   const notEvaluated = buildNotEvaluatedRows(findings, NOT_EVAL.label);
 
@@ -386,8 +466,6 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
   // reports have no run block and show none of these rows, not even Engine,
   // although they may carry engine_commit.
   const runMeta = buildRunMeta(findings);
-  const scopeItems = findings.scope ?? [];
-  const repoName = scopeItems[0] ?? "";
   const scopeMeta = buildScopeMeta(scopeItems);
 
   const { rowsById, unmapped } = groupCheckRows(checks, notEvaluated);
@@ -592,13 +670,14 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
     )
     .join("");
 
-  const unmappedSection = unmapped.length
-    ? `
+  const unmappedSection = whenNonEmpty(
+    unmapped,
+    `
     <section class="phase full-only" id="phase-unmapped">
       ${renderPhaseHead("?", "Unmapped", "Checks with no ARM criterion assigned yet", tally(unmapped), tally(unmapped, false))}
       ${renderCriterion("Unmapped checks", unmapped)}
-    </section>`
-    : "";
+    </section>`,
+  );
 
   // Full report: once you scroll past the ARM journey card, a menu of the
   // numbered phases appears beside the page. It floats over the margin and
@@ -612,21 +691,17 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
         <span class="phase-nav-name">${esc(p.name)}</span>
         <span class="phase-nav-pct">${views(pct(p.t), pct(p.tAll))}</span>
       </a></li>`;
-  const phaseNav = navPhases.length
-    ? `
+  const phaseNav = whenNonEmpty(
+    navPhases,
+    `
   <nav class="phase-nav full-only" id="phase-nav" aria-label="Phases">
     <ol>${navPhases.map(navItem).join("")}
     </ol>
-  </nav>`
-    : "";
+  </nav>`,
+  );
 
   const easyWins = pickEasyWins(checks);
-  const openPhase = phases.find((p) => p.t.fail > 0 || p.t.partial > 0) ?? null;
-  const pathCheck = openPhase
-    ? (openPhase.criteria
-        .flatMap((cr) => cr.list)
-        .find((c) => isActionableStatus(c) && !isSkipped(c)) ?? null)
-    : null;
+  const { openPhase, pathCheck } = findPathFocus(phases);
 
   function renderFixCard(c, i) {
     const phaseName = ARM_PHASES[phaseIndexOf(c)]?.name ?? c.section ?? "";
@@ -805,23 +880,47 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
   </section>`;
   }
 
-  const legend = [
-    ...SUMMARY_STATUSES,
-    ...(notEvaluated.length ? [NOT_EVAL] : []),
-    ...(skipIds.length ? [SKIP] : []),
-  ]
+  const legend = buildLegendStatuses(
+    SUMMARY_STATUSES,
+    NOT_EVAL,
+    SKIP,
+    notEvaluated,
+    skipIds,
+  )
     .map(
       (s) =>
         `<span class="legend-item"><span class="swatch s-${s.key}"></span>${s.label}</span>`,
     )
     .join("");
 
+  const {
+    titlePrefix,
+    eyebrow,
+    heading,
+    skillVersionRow,
+    configMetaRow,
+    viewSwitchSlot,
+    narrativeHtml,
+    footerExtra,
+  } = buildReportFragments({
+    repoName,
+    deterministic,
+    skillVersion,
+    hasConfigPanel,
+    configPath,
+    hasSkips,
+    viewSwitch: VIEW_SWITCH,
+    narrative: summary.narrative,
+    notEvaluatedCount: notEvaluated.length,
+    esc,
+  });
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${repoName ? `${esc(repoName)} — ` : ""}AI Native Repo Audit</title>
+<title>${titlePrefix}AI Native Repo Audit</title>
 <script>
 (function () {
   try {
@@ -1428,26 +1527,21 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
       <svg class="theme-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.4 1.7a5.7 5.7 0 1 0 4.9 8.2A4.7 4.7 0 0 1 9.4 1.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       <svg class="theme-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.4v1.7M8 12.9v1.7M1.4 8h1.7M12.9 8h1.7M3.3 3.3l1.2 1.2M11.5 11.5l1.2 1.2M3.3 12.7l1.2-1.2M11.5 4.5l1.2-1.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
-    <div class="eyebrow">AI native repo audit${deterministic ? " · Deterministic" : ""}</div>
-    <h1>${esc(repoName || "Repository")}</h1>
+    <div class="eyebrow">${eyebrow}</div>
+    <h1>${heading}</h1>
     <dl class="meta">
-      <div><dt>Generated</dt><dd>${esc(generatedAt)}</dd></div>${
-        skillVersion
-          ? `
-      <div><dt>Version</dt><dd>${esc(skillVersion)}</dd></div>`
-          : ""
-      }
+      <div><dt>Generated</dt><dd>${esc(generatedAt)}</dd></div>${skillVersionRow}
       <div><dt>Harnesses</dt><dd>${esc(harnesses)}</dd></div>
       ${runMeta.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("\n      ")}
       ${scopeMeta.map((m) => `<div><dt>${esc(m.key)}</dt><dd>${esc(m.value || "—")}</dd></div>`).join("\n      ")}
-      ${hasConfigPanel ? `<div><dt>Config</dt><dd><a href="#config">${esc(configPath)}</a></dd></div>` : ""}
+      ${configMetaRow}
     </dl>
   </header>
 
   <section class="card summary" aria-label="Summary">
     <div class="hero">
       <span class="card-title">Overall readiness</span>
-      ${hasSkips ? VIEW_SWITCH : ""}
+      ${viewSwitchSlot}
       <span class="hero-value">${views(`${score}%`, `${scoreAll}%`)}</span>
       <span class="hero-note">${views(heroNote(overall), heroNote(overallAll))}</span>
     </div>
@@ -1455,7 +1549,7 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
       <div class="tiles" id="summary-tiles">${tiles}
       </div>
       ${views(stackedBar(overall, { filterable: true }), stackedBar(overallAll, { filterable: true }), "div")}
-      ${summary.narrative ? `<p class="narrative">${esc(summary.narrative)}</p>` : ""}
+      ${narrativeHtml}
     </div>
   </section>
 ${MODE_BAR}
@@ -1473,7 +1567,7 @@ ${renderConfigPanel()}
 ${phaseSections}
 ${unmappedSection}
   <footer class="footer">
-    Grouped by ARM (Agent-Ready Mapping). Phase scores count Pass as 1 and Partial as ½, with N/A left out. Criteria without a matching audit check are not shown.${notEvaluated.length ? " Not-evaluated checks count toward no score." : ""}${hasSkips ? ` Checks skipped in ${esc(configPath)} keep their verdict and count toward no score unless All checks is chosen.` : ""}
+    Grouped by ARM (Agent-Ready Mapping). Phase scores count Pass as 1 and Partial as ½, with N/A left out. Criteria without a matching audit check are not shown.${footerExtra}
   </footer>
 </main>
 <dialog class="skip-dialog" id="skip-dialog" aria-labelledby="skip-dialog-title">
