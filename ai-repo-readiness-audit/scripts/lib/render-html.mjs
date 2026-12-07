@@ -171,7 +171,6 @@ function buildConfigPanelState(findings, checks, notEvaluated) {
   const hasConfigPanel =
     configApplied || configWarnings.length > 0 || discrepancies.length > 0;
   return {
-    configBlock,
     configPath,
     rowById,
     skipIds,
@@ -393,7 +392,6 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
   // ── applied config ────────────────────────────────────────────────────────────
 
   const {
-    configBlock,
     configPath,
     rowById,
     skipIds,
