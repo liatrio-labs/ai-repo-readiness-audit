@@ -540,10 +540,7 @@ const canon = (v) =>
       : x,
   );
 
-export function fillAnswers(text, answers) {
-  const raw = parseJsonc(text);
-  if (!isObject(raw))
-    throw new ConfigError("the top level must be a JSON object");
+function classifyAnswerKeys(raw, answers) {
   const editable = raw.answers === undefined || isObject(raw.answers);
   const saved = [];
   const kept = [];
@@ -557,11 +554,11 @@ export function fillAnswers(text, answers) {
     )
       kept.push(k);
   }
-  if (!saved.length) return { text, saved, kept };
+  return { saved, kept };
+}
 
+function fillAnswersIntoText(text, open, block, saved, answers) {
   const member = (k) => `${JSON.stringify(k)}: ${JSON.stringify(answers[k])}`;
-  const open = skipBlank(text, text.charCodeAt(0) === 0xfeff ? 1 : 0);
-  const block = objectMembers(text, open).answers;
   const edits = [];
   if (!block) {
     edits.push([
@@ -571,11 +568,7 @@ export function fillAnswers(text, answers) {
     ]);
   } else {
     const inner = objectMembers(text, block.valueStart);
-    const first = Object.values(inner)[0];
-    const lead = first
-      ? text.slice(text.lastIndexOf("\n", first.keyStart) + 1, first.keyStart)
-      : "";
-    const indent = first && /^\s*$/.test(lead) ? lead : "    ";
+    const indent = memberIndent(text, inner);
     const added = [];
     for (const k of saved) {
       if (inner[k])
@@ -592,15 +585,38 @@ export function fillAnswers(text, answers) {
   let out = text;
   for (const [start, end, rep] of edits.sort((x, y) => y[0] - x[0]))
     out = out.slice(0, start) + rep + out.slice(end);
+  return out;
+}
 
-  const expected = {
+function expectedAnswersAfter(raw, saved, answers) {
+  return {
     ...raw,
     answers: {
       ...raw.answers,
       ...Object.fromEntries(saved.map((k) => [k, answers[k]])),
     },
   };
-  if (canon(parseJsonc(out)) !== canon(expected))
+}
+
+export function fillAnswers(text, answers) {
+  const raw = parseJsonc(text);
+  if (!isObject(raw))
+    throw new ConfigError("the top level must be a JSON object");
+  const { saved, kept } = classifyAnswerKeys(raw, answers);
+  if (!saved.length) return { text, saved, kept };
+
+  const open = topObjectOpen(text);
+  const out = fillAnswersIntoText(
+    text,
+    open,
+    objectMembers(text, open).answers,
+    saved,
+    answers,
+  );
+
+  if (
+    canon(parseJsonc(out)) !== canon(expectedAnswersAfter(raw, saved, answers))
+  )
     throw new Error("could not fill the answers into the config text");
   return { text: out, saved, kept };
 }
