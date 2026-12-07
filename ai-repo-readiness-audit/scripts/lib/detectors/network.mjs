@@ -515,69 +515,78 @@ function proxyUnaware(tracked, envProxyOn) {
   return out;
 }
 
-export function restrictedNetwork(facts, tracked, docs = [], setup = null) {
-  const files = [...tracked].filter(kindOf).slice(0, LIMITS.files);
-  const bypasses = [];
-  const proxies = [];
-  const history = [];
-  const deepen = [];
-  const fallbacks = [];
-  const fetches = [];
-  const caFiles = [];
-  let envProxyOn = false;
+const FETCH_CMD_RE =
+  /\b(curl|wget)\b|\bgit\s+clone\b|\b(npm|pnpm|yarn|pip3?|uv|poetry|bundle|cargo|go|apt(-get)?|apk|brew)\s+(install|ci|i|add|sync|get|fetch|download)\b/;
+
+function isContainerName(name) {
+  return /Dockerfile|Containerfile/.test(name);
+}
+
+function gitDescribeFallback(tool, line) {
+  return tool === "git describe" && /--always\b|\|\|/.test(line);
+}
+
+function pushLocalHistoryHits(line, hit, kind, name, history) {
+  if (kind === "config" || kind === "build") {
+    const c = HISTORY_CONFIG.find(([, , re]) => re.test(line));
+    if (c) history.push({ tool: c[0], kind: c[1], ...hit, where: "local" });
+  }
+  if (kind === "script" || kind === "python" || isContainerName(name)) {
+    const c = HISTORY_COMMANDS.find(([, , re]) => re.test(line));
+    if (c)
+      history.push({
+        tool: c[0],
+        kind: c[1],
+        ...hit,
+        where: "local",
+        fallback: gitDescribeFallback(c[0], line),
+      });
+  }
+}
+
+function scanTrackedFileLine(line, i, meta, state) {
+  const { path, kind, name } = meta;
+  if (!line.trim() || COMMENT_RE.test(line)) return;
+  const hit = { file: path, line: i + 1, text: show(line) };
+  const b = BYPASS.find(([, test]) => test(line, path, kind));
+  if (b) state.bypasses.push({ ...hit, kind: b[0] });
+  const p = proxyHit(line, path);
+  if (p) state.proxies.push({ ...hit, kind: p });
+  if ((kind === "config" && !CONTAINER_RE.test(name)) || kind === "script") {
+    const ca = caOverride(line, path);
+    if (ca) state.caFiles.push({ ...hit, ...ca });
+  }
+  if (ENV_PROXY_ON_RE.test(line)) state.envProxyOn = true;
+  if (DEEPEN_RE.test(line)) state.deepen.push(hit);
+  if (FALLBACK_RE.test(line)) state.fallbacks.push(hit);
+  if ((kind !== "config" || isContainerName(name)) && FETCH_CMD_RE.test(line))
+    state.fetches.push(hit);
+  pushLocalHistoryHits(line, hit, kind, name, state.history);
+}
+
+function scanTrackedNetworkFiles(files) {
+  const state = {
+    bypasses: [],
+    proxies: [],
+    history: [],
+    deepen: [],
+    fallbacks: [],
+    fetches: [],
+    caFiles: [],
+    envProxyOn: false,
+  };
   for (const path of files) {
     const kind = kindOf(path);
     const raw = readSafe(path);
     if (raw == null || raw.length > LIMITS.bytes) continue;
     const name = base(path);
-    raw.split(/\r?\n/).forEach((line, i) => {
-      if (!line.trim() || COMMENT_RE.test(line)) return;
-      const hit = { file: path, line: i + 1, text: show(line) };
-      const b = BYPASS.find(([, test]) => test(line, path, kind));
-      if (b) bypasses.push({ ...hit, kind: b[0] });
-      const p = proxyHit(line, path);
-      if (p) proxies.push({ ...hit, kind: p });
-      if (
-        (kind === "config" && !CONTAINER_RE.test(name)) ||
-        kind === "script"
-      ) {
-        const ca = caOverride(line, path);
-        if (ca) caFiles.push({ ...hit, ...ca });
-      }
-      if (ENV_PROXY_ON_RE.test(line)) envProxyOn = true;
-      if (DEEPEN_RE.test(line)) deepen.push(hit);
-      if (FALLBACK_RE.test(line)) fallbacks.push(hit);
-      if (kind !== "config" || /Dockerfile|Containerfile/.test(name)) {
-        if (
-          /\b(curl|wget)\b|\bgit\s+clone\b|\b(npm|pnpm|yarn|pip3?|uv|poetry|bundle|cargo|go|apt(-get)?|apk|brew)\s+(install|ci|i|add|sync|get|fetch|download)\b/.test(
-            line,
-          )
-        )
-          fetches.push(hit);
-      }
-      if (kind === "config" || kind === "build") {
-        const c = HISTORY_CONFIG.find(([, , re]) => re.test(line));
-        if (c) history.push({ tool: c[0], kind: c[1], ...hit, where: "local" });
-      }
-      if (
-        kind === "script" ||
-        kind === "python" ||
-        /Dockerfile|Containerfile/.test(name)
-      ) {
-        const c = HISTORY_COMMANDS.find(([, , re]) => re.test(line));
-        if (c)
-          history.push({
-            tool: c[0],
-            kind: c[1],
-            ...hit,
-            where: "local",
-            fallback: c[0] === "git describe" && /--always\b|\|\|/.test(line),
-          });
-      }
-    });
+    const meta = { path, kind, name };
+    raw
+      .split(/\r?\n/)
+      .forEach((line, i) => scanTrackedFileLine(line, i, meta, state));
     const hf = HISTORY_FILES.find(([re]) => re.test(name));
     if (hf)
-      history.push({
+      state.history.push({
         tool: hf[1],
         kind: hf[2],
         file: path,
@@ -600,7 +609,7 @@ export function restrictedNetwork(facts, tracked, docs = [], setup = null) {
       const lines = raw.split(/\r?\n/);
       for (const dep of deps.filter((d) => NPM_RELEASE_DEP_RE.test(d))) {
         const at = lines.findIndex((l) => l.includes(`"${dep}"`)) + 1;
-        history.push({
+        state.history.push({
           tool: npmTool(dep),
           kind: "release",
           file: path,
@@ -611,6 +620,42 @@ export function restrictedNetwork(facts, tracked, docs = [], setup = null) {
       }
     }
   }
+  return state;
+}
+
+function pushCiFullHistory(path, provider, own, expanded, ciFull) {
+  const fullAt = own.findIndex(
+    (l) => !COMMENT_RE.test(l) && (CI_FULL_RE.test(l) || DEEPEN_RE.test(l)),
+  );
+  if (fullAt !== -1)
+    ciFull.push({ file: path, line: fullAt + 1, text: show(own[fullAt]) });
+  else if (FULL_BY_DEFAULT.has(provider))
+    ciFull.push({
+      file: path,
+      line: null,
+      text: `${provider} checks out full history by default`,
+    });
+  else if (expanded.some((l) => DEEPEN_RE.test(l)))
+    ciFull.push({
+      file: path,
+      line: null,
+      text: "deepens in a called script",
+    });
+}
+
+export function restrictedNetwork(facts, tracked, docs = [], setup = null) {
+  const files = [...tracked].filter(kindOf).slice(0, LIMITS.files);
+  const state = scanTrackedNetworkFiles(files);
+  const {
+    bypasses,
+    proxies,
+    history,
+    deepen,
+    fallbacks,
+    fetches,
+    caFiles,
+    envProxyOn,
+  } = state;
 
   const ci =
     facts.guardrails?.ci_workflows ??
@@ -623,23 +668,7 @@ export function restrictedNetwork(facts, tracked, docs = [], setup = null) {
     const expanded = ciText(path, provider)
       .split(/\r?\n/)
       .filter((l) => !COMMENT_RE.test(l.replace(/^# expanded [^:]+:\s*/, "")));
-    const fullAt = own.findIndex(
-      (l) => !COMMENT_RE.test(l) && (CI_FULL_RE.test(l) || DEEPEN_RE.test(l)),
-    );
-    if (fullAt !== -1)
-      ciFull.push({ file: path, line: fullAt + 1, text: show(own[fullAt]) });
-    else if (FULL_BY_DEFAULT.has(provider))
-      ciFull.push({
-        file: path,
-        line: null,
-        text: `${provider} checks out full history by default`,
-      });
-    else if (expanded.some((l) => DEEPEN_RE.test(l)))
-      ciFull.push({
-        file: path,
-        line: null,
-        text: "deepens in a called script",
-      });
+    pushCiFullHistory(path, provider, own, expanded, ciFull);
     const tools = new Set(
       HISTORY_COMMANDS.filter(([, , re]) =>
         expanded.some((l) => re.test(l)),
@@ -660,7 +689,7 @@ export function restrictedNetwork(facts, tracked, docs = [], setup = null) {
           kind: c[1],
           ...hit,
           where: "ci",
-          fallback: c[0] === "git describe" && /--always\b|\|\|/.test(line),
+          fallback: gitDescribeFallback(c[0], line),
         });
     });
   }
