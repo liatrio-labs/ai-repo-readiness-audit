@@ -122,87 +122,120 @@ function skillBody(content) {
   };
 }
 
-export function detectSkillPackages({ skills } = {}) {
-  const configured = new Set(skills?.paths ?? []);
-  const found = new Map();
-  const seenReal = new Set();
-  const note = (skillMdPath, fromConfig = false) => {
-    const dir = toPosix(dirname(skillMdPath));
-    if (found.has(dir)) return;
-    let real = dir;
-    try {
-      real = realpathSync(dir);
-    } catch {
-      /* keep the lexical path */
-    }
-    if (seenReal.has(real)) return;
-    seenReal.add(real);
-    const content = readSafe(skillMdPath) ?? "";
-    const name = extractFrontmatterField(content, "name");
-    const description = extractFrontmatterField(content, "description");
-    found.set(dir, {
-      path: dir,
-      skill_md_path: toPosix(skillMdPath),
-      skill_md_line_count: lineCount(skillMdPath),
-      name,
-      description,
-      has_description:
-        typeof description === "string" && description.length > 0,
-      ...skillBody(content),
-      ...(fromConfig ? { source: "config" } : {}),
-    });
-  };
+function isSymlinkPath(p) {
+  try {
+    return lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
 
-  const isLink = (p) => {
-    try {
-      return lstatSync(p).isSymbolicLink();
-    } catch {
-      return false;
-    }
+function skillPackageRecord(skillMdPath, fromConfig) {
+  const content = readSafe(skillMdPath) ?? "";
+  const name = extractFrontmatterField(content, "name");
+  const description = extractFrontmatterField(content, "description");
+  return {
+    path: toPosix(dirname(skillMdPath)),
+    skill_md_path: toPosix(skillMdPath),
+    skill_md_line_count: lineCount(skillMdPath),
+    name,
+    description,
+    has_description: typeof description === "string" && description.length > 0,
+    ...skillBody(content),
+    ...(fromConfig ? { source: "config" } : {}),
   };
+}
+
+function noteSkillPackage(found, seenReal, skillMdPath, fromConfig = false) {
+  const dir = toPosix(dirname(skillMdPath));
+  if (found.has(dir)) return;
+  let real = dir;
+  try {
+    real = realpathSync(dir);
+  } catch {
+    /* keep the lexical path */
+  }
+  if (seenReal.has(real)) return;
+  seenReal.add(real);
+  found.set(dir, skillPackageRecord(skillMdPath, fromConfig));
+}
+
+function orderedSkillSearchRoots(skills) {
   const searchRoots = mergePaths(SKILL_SEARCH_ROOTS, skills);
-  const roots = [
-    ...searchRoots.filter((b) => !isLink(b)),
-    ...searchRoots.filter(isLink),
+  return [
+    ...searchRoots.filter((b) => !isSymlinkPath(b)),
+    ...searchRoots.filter(isSymlinkPath),
   ];
+}
+
+function noteConfiguredSkillMdFiles(configured, note) {
   for (const p of configured)
     if (/(^|\/)SKILL\.md$/.test(p) && isFile(p)) note(p, true);
+}
+
+function noteSkillSubdirs(base, at, fromConfig, note) {
+  try {
+    const subs = listDir(base, { withFileTypes: true }).filter((e) =>
+      e.isDirectory(),
+    );
+    for (const s of subs) {
+      const skillMd = `${at}${s.name}/SKILL.md`;
+      if (isFile(skillMd)) note(skillMd, fromConfig);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function scanSkillRootDirs(roots, configured, note) {
   for (const base of roots) {
     if (!isDir(base)) continue;
     const fromConfig = configured.has(base);
     const at = base === "." ? "" : `${base}/`;
     if (fromConfig && isFile(`${at}SKILL.md`)) note(`${at}SKILL.md`, true);
-    try {
-      const subs = listDir(base, { withFileTypes: true }).filter((e) =>
-        e.isDirectory(),
-      );
-      for (const s of subs) {
-        const skillMd = `${at}${s.name}/SKILL.md`;
-        if (isFile(skillMd)) note(skillMd, fromConfig);
-      }
-    } catch {
-      /* ignore */
-    }
+    noteSkillSubdirs(base, at, fromConfig, note);
   }
-  if (skills?.replace) return [...found.values()];
+}
 
+function isTopLevelSkillDir(name) {
+  if (name.startsWith(".") && name !== ".github") return false;
+  if (name === "node_modules" || name === "vendor") return false;
+  return true;
+}
+
+function scanTopLevelSkillPackages(note) {
   try {
     const entries = listDir(".", { withFileTypes: true });
     for (const e of entries) {
-      if (!e.isDirectory()) continue;
-      if (e.name.startsWith(".") && e.name !== ".github") continue;
-      if (e.name === "node_modules" || e.name === "vendor") continue;
+      if (!e.isDirectory() || !isTopLevelSkillDir(e.name)) continue;
       const skillMd = `${e.name}/SKILL.md`;
       if (isFile(skillMd)) note(skillMd);
     }
   } catch {
     /* ignore */
   }
+}
 
+function noteShippedSkillPackages(skills, note) {
   for (const pkg of shippedPackagePaths({ skills })) {
     const skillMd = pkg === "." ? "SKILL.md" : `${pkg}/SKILL.md`;
     if (isFile(skillMd)) note(skillMd);
   }
+}
+
+export function detectSkillPackages({ skills } = {}) {
+  const configured = new Set(skills?.paths ?? []);
+  const found = new Map();
+  const seenReal = new Set();
+  const note = (skillMdPath, fromConfig = false) =>
+    noteSkillPackage(found, seenReal, skillMdPath, fromConfig);
+
+  noteConfiguredSkillMdFiles(configured, note);
+  scanSkillRootDirs(orderedSkillSearchRoots(skills), configured, note);
+  if (skills?.replace) return [...found.values()];
+
+  scanTopLevelSkillPackages(note);
+  noteShippedSkillPackages(skills, note);
 
   return [...found.values()];
 }
