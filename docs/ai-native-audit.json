@@ -1,17 +1,17 @@
 {
   "schema_version": 4,
-  "generated_at": "2026-12-03T20:54:00.430Z",
-  "target_commit": "b8b8917e3f4783045cb91c350a8ae4a61dd5a45f",
-  "engine_commit": "b8b8917e3f4783045cb91c350a8ae4a61dd5a45f",
-  "skill_version": "4.1.9",
+  "generated_at": "2026-12-06T22:03:58.512Z",
+  "target_commit": "ed7401488115ab827ac048589e96cacba60499e0",
+  "engine_commit": "ed7401488115ab827ac048589e96cacba60499e0",
+  "skill_version": "1.1.4",
   "run": {
     "model": "claude-sonnet-5-5",
-    "started_at": "2026-12-03T20:54:00.430Z",
-    "finished_at": "2026-12-03T20:54:30.375Z",
-    "duration_seconds": 30
+    "started_at": "2026-12-06T22:03:58.512Z",
+    "finished_at": "2026-12-06T22:04:23.949Z",
+    "duration_seconds": 25
   },
   "scope": [
-    "ai-repo-readiness",
+    "ai-repo-readiness-audit",
     "monorepo=No",
     "Planning=Yes",
     "AI-review=Yes"
@@ -54,11 +54,11 @@
     "not_found": {}
   },
   "summary": {
-    "pass": 57,
+    "pass": 58,
     "partial": 14,
-    "fail": 8,
+    "fail": 7,
     "na": 16,
-    "narrative": "The repo is strong on Foundations, Wayfinding and documentation. Most room for improvement is in guardrails and loop confidence: no agent tool hooks, no end-to-end suite, no review dimensions in AGENTS.md and a partial sandbox setup. The highest-leverage next step is adding agent tool hooks (e.g. a Claude Code hook running the linters) so the rules in AGENTS.md are enforced deterministically."
+    "narrative": "The repo is well set up for agents: a short AGENTS.md, a development guide, pre-commit hooks, CI, and its own skills. Most room for improvement is in Tight Loops and Safe Passage: no coverage floor, no SAST, no end-to-end evals for the skill, unpinned third-party actions, and no committed agent hooks or sandbox. The highest-leverage next step is to add a coverage threshold plus a SAST scan to CI, then pin the actions by SHA."
   },
   "checks": [
     {
@@ -125,13 +125,13 @@
         "criterion": "Clone-to-running path"
       },
       "status": "Pass",
-      "evidence": "README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…",
+      "evidence": "README.md :81 Install: 1 step (node <skill-dir>/scripts/deterministic-report.mjs --harnesses claude-code --mono).",
       "remediation": null,
       "method": "hybrid",
       "why": "An agent can't ask a teammate how to get started, so a fresh clone has to reach a running target from written steps that exist.",
       "checked": "Inputs: foundations.run_path",
-      "found": "README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…",
-      "verdict_why": "Pass based on: README.md :81 Install: 4 steps (npx skills add liatrio-labs/ai-repo-readiness-audit, npx skills add liatrio-labs/ai-repo-readiness-audit -y --agent claude-code, npx skills add liatrio-labs/ai-repo-readiness-audit -g -y --agent claud…"
+      "found": "README.md :81 Install: 1 step (node <skill-dir>/scripts/deterministic-report.mjs --harnesses claude-code --mono).",
+      "verdict_why": "Pass based on: README.md :81 Install: 1 step (node <skill-dir>/scripts/deterministic-report.mjs --harnesses claude-code --mono)."
     },
     {
       "id": "declared-configuration",
@@ -143,19 +143,19 @@
         "criterion": "Declared configuration"
       },
       "status": "Partial",
-      "evidence": "CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
+      "evidence": "CONTRIBUTING.md:250 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
       "remediation": "Add COMMIT_MESSAGE, EXEC_FILE, JOB_STATUS +2 more to CONTRIBUTING.md.",
       "method": "script",
       "why": "An agent that can't see which environment variables the code reads will guess or invent config values.",
       "checked": "Inputs: foundations.config",
-      "found": "CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
-      "verdict_why": "Partial based on: CONTRIBUTING.md:245 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
+      "found": "CONTRIBUTING.md:250 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
+      "verdict_why": "Partial based on: CONTRIBUTING.md:250 declare 0/5 vars read in code; missing COMMIT_MESSAGE (.github/scripts/bump-version.mjs:51), EXEC_FILE (.github/scripts/readiness-refresh.mjs:54) +3 more.",
       "effort": {
         "scope": "low",
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "Five env vars used in .github/scripts need adding to the existing CONTRIBUTING.md:245 list."
+        "why": "5 env vars read in .github/scripts (e.g. COMMIT_MESSAGE, EXEC_FILE) need rows in the CONTRIBUTING.md:250 table."
       }
     },
     {
@@ -306,7 +306,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "CLAUDE.md is a symlink to AGENTS.md; removing one file."
+        "why": "CLAUDE.md is already a symlink to AGENTS.md; only the redundant link needs a decision."
       }
     },
     {
@@ -349,7 +349,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "One restated runner target at AGENTS.md:32-33 in a 61-line file."
+        "why": "One offender: AGENTS.md:32-33 restates a task-runner target; delete two lines."
       }
     },
     {
@@ -578,13 +578,13 @@
         "criterion": "Written conventions"
       },
       "status": "Pass",
-      "evidence": "commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional.",
+      "evidence": "commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 16/16 recent subjects conventional.",
       "remediation": null,
       "method": "hybrid",
       "why": "Agents write commits and branches all day, and can follow the team's naming only if it is written down.",
       "checked": "Inputs: briefing.file, agents_md_signals.conventions, git_history.shallow",
-      "found": "commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional.",
-      "verdict_why": "Pass based on: commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 100/100 recent subjects conventional."
+      "found": "commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 16/16 recent subjects conventional.",
+      "verdict_why": "Pass based on: commit: AGENTS.md:20, 61; branch: AGENTS.md:22; config: none; 16/16 recent subjects conventional."
     },
     {
       "id": "coding-standards",
@@ -596,13 +596,13 @@
         "criterion": "Written conventions"
       },
       "status": "Pass",
-      "evidence": "AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test.",
+      "evidence": "AGENTS.md has a Coding standards section: no code comments, ESLint and markdownlint rules, ESM scripts, shell-safety rules for untrusted repos; naming and import rules sit in eslint config.",
       "remediation": null,
       "method": "ai",
       "why": "Practices a linter can't enforce, such as TDD or a review checklist for finished work, reach an agent only when they are written down.",
       "checked": "Rubric for “General coding standards and practices” in references/checks.md",
-      "found": "AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test.",
-      "verdict_why": "Pass based on: AGENTS.md:30-38 'Coding standards': linters (markdownlint, ESLint, knip), no-comments rule and shell-safety rule, each backed by a command or test."
+      "found": "AGENTS.md has a Coding standards section: no code comments, ESLint and markdownlint rules, ESM scripts, shell-safety rules for untrusted repos; naming and import rules sit in eslint config.",
+      "verdict_why": "Pass based on: AGENTS.md has a Coding standards section: no code comments, ESLint and markdownlint rules, ESM scripts, shell-safety rules for untrusted repos; naming and import rules sit in eslint config."
     },
     {
       "id": "contracts-in-source",
@@ -668,13 +668,13 @@
         "criterion": "Docs that keep pace"
       },
       "status": "Pass",
-      "evidence": "Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json).",
+      "evidence": "Judged README.md, AGENTS.md, CONTRIBUTING.md and docs/DEVELOPMENT.md against the code: no high or medium findings; the only unfound names are generated .ai-readiness files and .tools.",
       "remediation": null,
       "method": "ai",
       "why": "Out-of-date docs are worse than none, because an agent will trust them.",
       "checked": "Rubric for “Docs match the code” in references/checks.md",
-      "found": "Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json).",
-      "verdict_why": "Pass based on: Judged README.md, AGENTS.md, CONTRIBUTING.md, docs/DEVELOPMENT.md against judge input: no high/medium findings; only NOT FOUND names are generated files (.ai-readiness, facts.json)."
+      "found": "Judged README.md, AGENTS.md, CONTRIBUTING.md and docs/DEVELOPMENT.md against the code: no high or medium findings; the only unfound names are generated .ai-readiness files and .tools.",
+      "verdict_why": "Pass based on: Judged README.md, AGENTS.md, CONTRIBUTING.md and docs/DEVELOPMENT.md against the code: no high or medium findings; the only unfound names are generated .ai-readiness files and .tools."
     },
     {
       "id": "ships-agent-skills",
@@ -740,13 +740,13 @@
         "criterion": "Reusable agent playbooks"
       },
       "status": "Pass",
-      "evidence": "skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub.",
+      "evidence": "The edit-checks skill (.agents/skills/edit-checks) and ai-repo-readiness-audit encode this repo's own check workflow; neither is a stub.",
       "remediation": null,
       "method": "ai",
       "why": "Skills that capture framework guidance and discipline expertise, such as testing strategy or security review, give agents the team's know-how rather than generic defaults.",
       "checked": "Rubric for “Skills cover organizational knowledge” in references/checks.md",
-      "found": "skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub.",
-      "verdict_why": "Pass based on: skill_packages: ai-repo-readiness-audit (137 body lines) and edit-checks (22 lines) are tied to this repo's checks; neither is a stub."
+      "found": "The edit-checks skill (.agents/skills/edit-checks) and ai-repo-readiness-audit encode this repo's own check workflow; neither is a stub.",
+      "verdict_why": "Pass based on: The edit-checks skill (.agents/skills/edit-checks) and ai-repo-readiness-audit encode this repo's own check workflow; neither is a stub."
     },
     {
       "id": "monorepo-skill-scoping",
@@ -758,13 +758,13 @@
         "criterion": "Reusable agent playbooks"
       },
       "status": "N/A",
-      "evidence": "answers.monorepo: \"no\" — not a monorepo, so path-scoped skills are not needed.",
+      "evidence": "answers.monorepo is no, so skill scoping by package does not apply.",
       "remediation": null,
       "method": "ai",
       "why": "A frontend skill shouldn't load while an agent works in a backend service, so a monorepo's rules say which skills apply where.",
       "checked": "Rubric for “Monorepo: file-path-scoped rules say which skills apply where” in references/checks.md",
-      "found": "answers.monorepo: \"no\" — not a monorepo, so path-scoped skills are not needed.",
-      "verdict_why": "N/A based on: answers.monorepo: \"no\" — not a monorepo, so path-scoped skills are not needed."
+      "found": "answers.monorepo is no, so skill scoping by package does not apply.",
+      "verdict_why": "N/A based on: answers.monorepo is no, so skill scoping by package does not apply."
     },
     {
       "id": "skills-versioned",
@@ -776,13 +776,13 @@
         "criterion": "Reusable agent playbooks"
       },
       "status": "Pass",
-      "evidence": "All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months.",
+      "evidence": "All 2 skill packages git_tracked; latest last_commit_iso 2026-12-04T22:08:35Z (ai-repo-readiness-audit), within 6 months.",
       "remediation": null,
       "method": "script",
       "why": "Skills kept in version control and updated as practices evolve stop agents from following practices the team has dropped.",
       "checked": "Inputs: skill_packages.detected, skill_packages.packages[].committed, skill_packages.packages[].last_commit_iso, skill_packages.untracked, repo_first_commit_iso, generated_at, git_history.shallow",
-      "found": "All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months.",
-      "verdict_why": "Pass based on: All 2 skill packages git_tracked; latest last_commit_iso 2026-12-03T20:19:57Z (ai-repo-readiness-audit), within 6 months."
+      "found": "All 2 skill packages git_tracked; latest last_commit_iso 2026-12-04T22:08:35Z (ai-repo-readiness-audit), within 6 months.",
+      "verdict_why": "Pass based on: All 2 skill packages git_tracked; latest last_commit_iso 2026-12-04T22:08:35Z (ai-repo-readiness-audit), within 6 months."
     },
     {
       "id": "mcp-server-docs",
@@ -821,10 +821,10 @@
       "verdict_why": "Partial based on: claude-code: blocks none; cursor: blocks none; AGENTS.md names git push --force, rm -rf.",
       "effort": {
         "scope": "low",
-        "friction": "low",
-        "band": "<1h",
-        "size": "S",
-        "why": "Add deny rules to a single .claude/settings.json; AGENTS.md already names the commands."
+        "friction": "medium",
+        "band": "half-day",
+        "size": "M",
+        "why": "Neither claude-code nor cursor config blocks anything; adding deny rules for both needs agreement on what to block."
       }
     },
     {
@@ -867,7 +867,7 @@
         "friction": "low",
         "band": "1-2d",
         "size": "L",
-        "why": "9 files over 1k lines, e.g. scripts/lib/tight-loops.mjs at 2,239; recent refactor(inventory) shows the pattern."
+        "why": "9 files exceed 1k lines, e.g. scripts/lib/tight-loops.mjs at 2,239; splitting needs test-covered refactors."
       }
     },
     {
@@ -910,7 +910,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "Add one format step to the existing pr-checks workflow."
+        "why": "Format runs in pre-commit but not CI; DEVELOPMENT.md already plans a CI format:check job."
       }
     },
     {
@@ -1007,7 +1007,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "One Claude Code PostToolUse hook running existing npm run lint scripts."
+        "why": "No hooks for claude-code or cursor; one settings file can run prettier and eslint after edits."
       }
     },
     {
@@ -1100,11 +1100,11 @@
       "found": "No e2e/integration suite (e2e dirs, browser or device test tools, testcontainers, *IT/*E2ETest, pytest marker, or skill evals). Confirm no skill evals exist under another name.",
       "verdict_why": "Fail based on: No e2e/integration suite (e2e dirs, browser or device test tools, testcontainers, *IT/*E2ETest, pytest marker, or skill evals). Confirm no skill evals exist under another name.",
       "effort": {
-        "scope": "medium",
+        "scope": "high",
         "friction": "medium",
-        "band": "1-2d",
-        "size": "L",
-        "why": "No evals for the 1 skill package; needs a new eval tool and CI job."
+        "band": "multi-day",
+        "size": "XL",
+        "why": "No evals for the 1 skill package; needs a new eval suite and a CI job."
       }
     },
     {
@@ -1129,7 +1129,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "Node test runner with 71 test files; add a c8/--experimental-test-coverage threshold and CI step."
+        "why": "Node test runner and `task coverage` exist; add a threshold and a CI step."
       }
     },
     {
@@ -1142,13 +1142,13 @@
         "criterion": "CI on every change, within budget"
       },
       "status": "Pass",
-      "evidence": "union_events: [\"pull_request\",\"push\",\"schedule\",\"manual\"]; providers: [\"github-actions\"].",
+      "evidence": "union_events: [\"pull_request\",\"schedule\",\"manual\",\"push\"]; providers: [\"github-actions\"].",
       "remediation": null,
       "method": "script",
       "why": "CI on every pull request and merge means no agent change reaches the main line unchecked.",
       "checked": "Inputs: guardrails.ci_workflows.detected, security_gates.ci_lifecycle.union_events, security_gates.ci_lifecycle.providers, security_gates.ci_lifecycle.has_push, security_gates.ci_lifecycle.has_pull_request, security_gates.ci_lifecycle.has_merge_group, security_gates.ci_lifecycle.workflows",
-      "found": "union_events: [\"pull_request\",\"push\",\"schedule\",\"manual\"]; providers: [\"github-actions\"].",
-      "verdict_why": "Pass based on: union_events: [\"pull_request\",\"push\",\"schedule\",\"manual\"]; providers: [\"github-actions\"]."
+      "found": "union_events: [\"pull_request\",\"schedule\",\"manual\",\"push\"]; providers: [\"github-actions\"].",
+      "verdict_why": "Pass based on: union_events: [\"pull_request\",\"schedule\",\"manual\",\"push\"]; providers: [\"github-actions\"]."
     },
     {
       "id": "agents-read-ci",
@@ -1178,19 +1178,19 @@
         "criterion": "CI on every change, within budget"
       },
       "status": "Fail",
-      "evidence": "--online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMENT.md:108 \"P…",
+      "evidence": "--online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMEN…",
       "remediation": "Give the agent's identity push access (a branch push or PR starts CI), or configure the git host's MCP server.",
       "method": "script",
       "why": "An agent that can start a CI run can confirm its fix without waiting for a person to rerun the pipeline.",
       "checked": "Inputs: online.push_access, security_gates.ci_lifecycle.union_events, ci_access.ci_mcp_servers, ci_access.trigger_commands, ci_access.push_ci_lines",
-      "found": "--online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMENT.md:108 \"P…",
-      "verdict_why": "Fail based on: --online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMENT.md:108 \"P…",
+      "found": "--online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMEN…",
+      "verdict_why": "Fail based on: --online: `gh api repos/liatrio-labs/ai-repo-readiness-audit` says the signed-in identity can't push; the docs give docs/DEVELOPMENT.md:278 \"To try it, run **Readiness Audit** from \", docs/DEVELOPMEN…",
       "effort": {
         "scope": "low",
         "friction": "high",
         "band": "1-2d",
         "size": "L",
-        "why": "Signed-in identity lacks push access; a repo permission/org decision."
+        "why": "The signed-in identity can't push; granting access is an org policy call."
       }
     },
     {
@@ -1203,13 +1203,13 @@
         "criterion": "CI on every change, within budget"
       },
       "status": "Pass",
-      "evidence": "--online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min).",
+      "evidence": "--online: CI took a median 2.2 min per commit over the last 20 pull request commits (longest 4.4 min).",
       "remediation": null,
       "method": "script",
       "why": "By the time a slow CI run fails, the agent has moved on, and fixing the issue costs more tokens and time.",
       "checked": "Inputs: online.ci_durations, security_gates.workflow_timeouts",
-      "found": "--online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min).",
-      "verdict_why": "Pass based on: --online: CI took a median 4.7 min per commit over the last 12 pull request commits (longest 5.6 min)."
+      "found": "--online: CI took a median 2.2 min per commit over the last 20 pull request commits (longest 4.4 min).",
+      "verdict_why": "Pass based on: --online: CI took a median 2.2 min per commit over the last 20 pull request commits (longest 4.4 min)."
     },
     {
       "id": "hands-on-run-path",
@@ -1233,7 +1233,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "Add one interaction step to docs/DEVELOPMENT.md:89 run path."
+        "why": "Start command at docs/DEVELOPMENT.md:89 exists; add one documented interaction with expected output."
       }
     },
     {
@@ -1246,19 +1246,19 @@
         "criterion": "Protected main line"
       },
       "status": "Partial",
-      "evidence": "github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…",
-      "remediation": "Mark every pull-request CI job as a required status check on main: Install with Claude Code and Codex, ESLint and knip, Workflow lint and security, Dependency review.",
+      "evidence": "github rulesets (classic branch protection unreadable) for main: 5 required check(s) (Markdownlint, Script tests, ESLint and knip, Validate Agent Skill +1 more); pull-request jobs required 5/7, not r…",
+      "remediation": "Mark every pull-request CI job as a required status check on main: Install with Claude Code and Codex, Dependency review.",
       "method": "hybrid",
       "why": "A check that can be bypassed at merge stops nothing, so every CI check must pass with no override culture.",
       "checked": "Inputs: online.status, online.required_checks, security_gates.required_checks_signals.github_settings_yml, answers.required_checks",
-      "found": "github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…",
-      "verdict_why": "Partial based on: github rulesets (classic branch protection unreadable) for main: 3 required check(s) (Markdownlint, Validate Agent Skill, Script tests); pull-request jobs required 3/7, not required: Install with Cla…",
+      "found": "github rulesets (classic branch protection unreadable) for main: 5 required check(s) (Markdownlint, Script tests, ESLint and knip, Validate Agent Skill +1 more); pull-request jobs required 5/7, not r…",
+      "verdict_why": "Partial based on: github rulesets (classic branch protection unreadable) for main: 5 required check(s) (Markdownlint, Script tests, ESLint and knip, Validate Agent Skill +1 more); pull-request jobs required 5/7, not r…",
       "effort": {
         "scope": "low",
         "friction": "medium",
         "band": "half-day",
         "size": "M",
-        "why": "Only 3 of 7 PR jobs required in a ruleset; needs repo admin to edit it."
+        "why": "2 of 7 pull-request jobs aren't required on main (Install with Claude Code and Codex, Dependency review); needs repo admin."
       }
     },
     {
@@ -1297,11 +1297,11 @@
       "found": "No committed secret files or tokens; no secrets manager, encrypted secrets or CI secret refs.",
       "verdict_why": "Partial based on: No committed secret files or tokens; no secrets manager, encrypted secrets or CI secret refs.",
       "effort": {
-        "scope": "low",
+        "scope": "medium",
         "friction": "medium",
-        "band": "half-day",
-        "size": "M",
-        "why": "No secrets manager or CI secret refs detected; needs a convention decision."
+        "band": "1-2d",
+        "size": "L",
+        "why": "No secrets manager or encrypted secrets; choosing one is a team decision."
       }
     },
     {
@@ -1313,21 +1313,14 @@
         "phase": "safe-passage",
         "criterion": "Clear ownership"
       },
-      "status": "Fail",
-      "evidence": "code_review.ownership.file: null and no OWNERS files — no declared code owners.",
-      "remediation": "Add a CODEOWNERS file with a `*` default owner; if ownership is managed at the org level, override to Partial with that justification.",
+      "status": "Pass",
+      "evidence": ".github/CODEOWNERS: has_catch_all: true, coverage_percent: 100 of 314 tracked files.",
+      "remediation": null,
       "method": "script",
       "why": "Every piece of code needs a human owner who can explain, modify and fix what an agent changed there.",
       "checked": "Inputs: code_review.ownership.file, code_review.ownership.has_catch_all, code_review.ownership.coverage_percent, code_review.ownership.owners_files, code_review.ownership.unowned_sample, code_review.ownership.alternatives, code_review.ownership.invalid_lines",
-      "found": "code_review.ownership.file: null and no OWNERS files — no declared code owners.",
-      "verdict_why": "Fail based on: code_review.ownership.file: null and no OWNERS files — no declared code owners.",
-      "effort": {
-        "scope": "low",
-        "friction": "low",
-        "band": "<1h",
-        "size": "S",
-        "why": "Add one .github/CODEOWNERS file with a default owner."
-      }
+      "found": ".github/CODEOWNERS: has_catch_all: true, coverage_percent: 100 of 314 tracked files.",
+      "verdict_why": "Pass based on: .github/CODEOWNERS: has_catch_all: true, coverage_percent: 100 of 314 tracked files."
     },
     {
       "id": "sca",
@@ -1387,7 +1380,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "Add CodeQL workflow for JavaScript on pull_request, then require it."
+        "why": "One new CI workflow (e.g. CodeQL) following existing .github/workflows patterns."
       }
     },
     {
@@ -1430,7 +1423,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "Add npm audit step to the existing CI; dependency-review-action already exists."
+        "why": "Add an `npm audit` step to existing CI; dependency-review already runs."
       }
     },
     {
@@ -1443,19 +1436,19 @@
         "criterion": "Least-privilege automation"
       },
       "status": "Partial",
-      "evidence": "6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.",
+      "evidence": "6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:101 anthropics/claude-code-action@v1.0.290.",
       "remediation": "Pin third-party actions to a full commit SHA.",
       "method": "script",
       "why": "An agent running in CI can do whatever the workflow token allows, so tokens start read-only and third-party actions are pinned to a SHA.",
       "checked": "Inputs: safe-passage.workflows.files",
-      "found": "6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.",
-      "verdict_why": "Partial based on: 6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:108 anthropics/claude-code-action@v1.0.271.",
+      "found": "6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:101 anthropics/claude-code-action@v1.0.290.",
+      "verdict_why": "Partial based on: 6/6 third-party actions not SHA-pinned, e.g. .github/workflows/issue-triage.yml:101 anthropics/claude-code-action@v1.0.290.",
       "effort": {
         "scope": "medium",
         "friction": "low",
         "band": "half-day",
         "size": "M",
-        "why": "6 third-party actions to pin across the workflows under .github/workflows/; Dependabot is configured to keep them updated."
+        "why": "6 third-party actions are tag-pinned (e.g. issue-triage.yml:101); Dependabot already tracks github-actions."
       }
     },
     {
@@ -1516,7 +1509,7 @@
         "friction": "medium",
         "band": "1-2d",
         "size": "L",
-        "why": "Sandbox and network rules are docs-only for claude-code and cursor; need settings per harness."
+        "why": "Docs describe a sandbox but claude-code and cursor have no config backing it; needs settings and egress rules per harness."
       }
     },
     {
@@ -1685,7 +1678,7 @@
         "friction": "low",
         "band": "<1h",
         "size": "S",
-        "why": "Add review dimensions to AGENTS.md; no review_dimensions found."
+        "why": "Add review instructions naming at least two angles to the existing AI review setup."
       }
     },
     {
@@ -1697,21 +1690,14 @@
         "phase": "handoff",
         "criterion": "Consistent review gate"
       },
-      "status": "Partial",
-      "evidence": "github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.",
-      "remediation": "Require at least one approving human review on main, and say in AGENTS.md that AI review augments it.",
-      "method": "hybrid",
+      "status": "Pass",
+      "evidence": "github rulesets require 1 approving review(s) on main, including code owners; classic branch protection unreadable.",
+      "remediation": null,
+      "method": "script",
       "why": "AI review catches patterns, but humans catch intent mismatches and business logic errors, so both are needed.",
       "checked": "Inputs: online.status, online.reviews.approving_review_count, online.reviews.code_owner_reviews",
-      "found": "github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.",
-      "verdict_why": "Partial based on: github rulesets require 0 approving review(s) on main; classic branch protection unreadable. Check the docs for a human-review rule.",
-      "effort": {
-        "scope": "low",
-        "friction": "medium",
-        "band": "half-day",
-        "size": "M",
-        "why": "Ruleset requires 0 approvals; needs admin change plus an AGENTS.md line."
-      }
+      "found": "github rulesets require 1 approving review(s) on main, including code owners; classic branch protection unreadable.",
+      "verdict_why": "Pass based on: github rulesets require 1 approving review(s) on main, including code owners; classic branch protection unreadable."
     },
     {
       "id": "structured-observability",
@@ -1795,13 +1781,13 @@
         "criterion": "Agents in the commit history"
       },
       "status": "Pass",
-      "evidence": "197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…",
+      "evidence": "7/14 commits (50%) in the 90 days to 2026-12-04 have agent markers (claude 4, cursor 3). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.yml).",
       "remediation": null,
       "method": "script",
       "why": "Marked agent commits arriving through normal pull requests show the repo is being worked by agents, not just ready for them.",
       "checked": "Inputs: momentum.agent_commits, momentum.ci_agents[].agent, momentum.ci_agents[].path, git_history.shallow",
-      "found": "197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…",
-      "verdict_why": "Pass based on: 197/294 commits (67%) in the 90 days to 2026-12-03 have agent markers (claude 173, cursor 23, copilot 1). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.y…"
+      "found": "7/14 commits (50%) in the 90 days to 2026-12-04 have agent markers (claude 4, cursor 3). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.yml).",
+      "verdict_why": "Pass based on: 7/14 commits (50%) in the 90 days to 2026-12-04 have agent markers (claude 4, cursor 3). CI agents: claude (.github/workflows/issue-triage.yml), claude (.github/workflows/readiness.yml)."
     },
     {
       "id": "self-checking-briefing",
@@ -1839,11 +1825,11 @@
       "found": "caching: CI cache key (.github/workflows/pr-checks.yml); timing: none; flaky handling: none.",
       "verdict_why": "Partial based on: caching: CI cache key (.github/workflows/pr-checks.yml); timing: none; flaky handling: none.",
       "effort": {
-        "scope": "medium",
-        "friction": "medium",
-        "band": "1-2d",
-        "size": "L",
-        "why": "No test timing or flaky handling; needs a reporter added to the pr-checks workflow."
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "CI cache exists; add timing capture and flaky-test handling to pr-checks.yml."
       }
     },
     {
@@ -1886,7 +1872,7 @@
         "friction": "medium",
         "band": "1-2d",
         "size": "L",
-        "why": "71 test files and no per-test coverage or mutation tool; needs new tooling and a target."
+        "why": "71 test files and no mutation or per-test coverage tool; adopting one such as Stryker needs a new dependency."
       }
     },
     {
@@ -1916,14 +1902,21 @@
         "phase": "momentum",
         "criterion": "ARM on a cadence"
       },
-      "status": "Pass",
-      "evidence": "Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions).",
-      "remediation": null,
+      "status": "Partial",
+      "evidence": "Audit runs in .github/workflows/readiness.yml (schedule/manual); results: docs/ai-native-audit.deterministic.json (1 version), docs/ai-native-audit.json (1 version).",
+      "remediation": "Commit the audit JSON (docs/ai-native-audit.json) from each run so results can be compared over time.",
       "method": "script",
       "why": "A single readiness score says nothing about direction, so the audit runs on a cadence and keeps its results.",
       "checked": "Inputs: momentum.readiness_runs.runs, momentum.readiness_runs.results, git_history.shallow",
-      "found": "Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions).",
-      "verdict_why": "Pass based on: Audit runs in .github/workflows/readiness.yml (push/schedule/manual); results: docs/ai-native-audit.deterministic.json (8 versions), docs/ai-native-audit.json (13 versions)."
+      "found": "Audit runs in .github/workflows/readiness.yml (schedule/manual); results: docs/ai-native-audit.deterministic.json (1 version), docs/ai-native-audit.json (1 version).",
+      "verdict_why": "Partial based on: Audit runs in .github/workflows/readiness.yml (schedule/manual); results: docs/ai-native-audit.deterministic.json (1 version), docs/ai-native-audit.json (1 version).",
+      "effort": {
+        "scope": "low",
+        "friction": "low",
+        "band": "<1h",
+        "size": "S",
+        "why": "readiness.yml already runs the audit; it only needs a regular cadence and committed history."
+      }
     }
   ]
 }

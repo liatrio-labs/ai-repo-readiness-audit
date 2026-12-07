@@ -169,6 +169,51 @@ const tomlKeyParts = (s) =>
     (m) => m[1] ?? m[2] ?? m[3],
   );
 
+function joinMultilineToml(lines, startIndex, startValue) {
+  let value = startValue;
+  let i = startIndex;
+  while (bracketDepth(value) > 0 && i + 1 < lines.length)
+    value += " " + stripTomlComment(lines[++i]).trim();
+  return { value, index: i };
+}
+
+function applyNestedTomlKey(cur, sub, key, value) {
+  const cfg = cur.config;
+  if (sub === "env") cfg.env[key] = unquote(value);
+  else if (sub === "http_headers") cfg.http_headers[key] = unquote(value);
+  else if (sub === "env_http_headers") {
+    cfg.http_headers[key] = "";
+    cur.var_names.push(unquote(value));
+  }
+}
+
+function applyServerTomlKey(cur, key, value) {
+  const cfg = cur.config;
+  if (key === "command" || key === "url" || key === "enabled")
+    cfg[key] = unquote(value);
+  else if (key === "args") cfg.args = tomlStrings(value);
+  else if (key === "env") Object.assign(cfg.env, tomlInlineTable(value));
+  else if (key === "http_headers")
+    Object.assign(cfg.http_headers, tomlInlineTable(value));
+  else if (key === "env_http_headers") {
+    for (const [h, v] of Object.entries(tomlInlineTable(value))) {
+      cfg.http_headers[h] = "";
+      cur.var_names.push(v);
+    }
+  } else if (key === "bearer_token_env_var")
+    cur.var_names.push(unquote(value));
+  else if (key === "env_vars") cur.var_names.push(...tomlStrings(value));
+  else if (key === "enabled_tools" || key === "disabled_tools")
+    cfg[key] = tomlStrings(value);
+}
+
+function applyTomlServerPath(cur, path, value) {
+  const sub = path.length === 4 ? path[2] : null;
+  const key = path[path.length - 1];
+  if (sub) applyNestedTomlKey(cur, sub, key, value);
+  else applyServerTomlKey(cur, key, value);
+}
+
 export function parseCodexMcpServers(content) {
   const servers = new Map();
   const get = (name) => {
@@ -199,42 +244,14 @@ export function parseCodexMcpServers(content) {
     if (path[0] !== "mcp_servers" || path.length < 2 || path.length > 4)
       continue;
     const cur = get(path[1]);
+    const joined = joinMultilineToml(lines, i, kv[2]);
+    i = joined.index;
     if (path.length === 2) {
-      let value = kv[2];
-      while (bracketDepth(value) > 0 && i + 1 < lines.length)
-        value += " " + stripTomlComment(lines[++i]).trim();
-      if (value.trim().startsWith("{"))
-        inlineServer(value.trim().slice(1, -1), cur);
+      if (joined.value.trim().startsWith("{"))
+        inlineServer(joined.value.trim().slice(1, -1), cur);
       continue;
     }
-    const sub = path.length === 4 ? path[2] : null;
-    const key = path[path.length - 1];
-    let value = kv[2];
-    while (bracketDepth(value) > 0 && i + 1 < lines.length)
-      value += " " + stripTomlComment(lines[++i]).trim();
-    const cfg = cur.config;
-    if (sub === "env") cfg.env[key] = unquote(value);
-    else if (sub === "http_headers") cfg.http_headers[key] = unquote(value);
-    else if (sub === "env_http_headers") {
-      cfg.http_headers[key] = "";
-      cur.var_names.push(unquote(value));
-    } else if (sub) continue;
-    else if (key === "command" || key === "url" || key === "enabled")
-      cfg[key] = unquote(value);
-    else if (key === "args") cfg.args = tomlStrings(value);
-    else if (key === "env") Object.assign(cfg.env, tomlInlineTable(value));
-    else if (key === "http_headers")
-      Object.assign(cfg.http_headers, tomlInlineTable(value));
-    else if (key === "env_http_headers") {
-      for (const [h, v] of Object.entries(tomlInlineTable(value))) {
-        cfg.http_headers[h] = "";
-        cur.var_names.push(v);
-      }
-    } else if (key === "bearer_token_env_var")
-      cur.var_names.push(unquote(value));
-    else if (key === "env_vars") cur.var_names.push(...tomlStrings(value));
-    else if (key === "enabled_tools" || key === "disabled_tools")
-      cfg[key] = tomlStrings(value);
+    applyTomlServerPath(cur, path, joined.value);
   }
   return [...servers.values()];
 }
