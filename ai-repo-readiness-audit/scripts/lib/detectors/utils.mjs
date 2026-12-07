@@ -672,32 +672,37 @@ function dirTaskRefs(text, dir) {
 
 export const taskRefsAt = (text, dir = ".") => dirTaskRefs(text, dir);
 
-export function expandTaskRefs(text) {
-  if (!text) return text;
-  const seen = new Set();
-  let expanded = text;
-  let frontier = [[text, "."]];
-  for (let depth = 0; depth < 3 && frontier.length; depth++) {
-    const next = [];
-    const queue = frontier.flatMap(([t, d]) => dirTaskRefs(t, d));
-    while (queue.length) {
-      const [runner, name, dir] = queue.shift();
-      const key = `${dir}\0${runner}:${name}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const idx = taskIndex(dir).get(runner);
-      if (!idx || typeof idx.targets[name] !== "string") continue;
-      const base =
-        runner === "npm" ? `npm script ${name}` : `${runner} target ${name}`;
-      const label = dir === "." ? base : `${base} in ${dir}`;
-      const body = idx.targets[name];
-      for (const line of body.split("\n"))
-        expanded += `\n# expanded ${label}: ${line}`;
-      next.push([body, dir]);
-      for (const dep of idx.deps[name] ?? []) queue.push([runner, dep, dir]);
-    }
-    frontier = next;
-  }
+function taskRefLabel(runner, name, dir) {
+  const base =
+    runner === "npm" ? `npm script ${name}` : `${runner} target ${name}`;
+  return dir === "." ? base : `${base} in ${dir}`;
+}
+
+function appendExpandedTaskBody(expanded, label, body) {
+  for (const line of body.split("\n"))
+    expanded += `\n# expanded ${label}: ${line}`;
+  return expanded;
+}
+
+function processTaskRef(queue, seen, next, expanded) {
+  const [runner, name, dir] = queue.shift();
+  const key = `${dir}\0${runner}:${name}`;
+  if (seen.has(key)) return expanded;
+  seen.add(key);
+  const idx = taskIndex(dir).get(runner);
+  if (!idx || typeof idx.targets[name] !== "string") return expanded;
+  const body = idx.targets[name];
+  expanded = appendExpandedTaskBody(
+    expanded,
+    taskRefLabel(runner, name, dir),
+    body,
+  );
+  next.push([body, dir]);
+  for (const dep of idx.deps[name] ?? []) queue.push([runner, dep, dir]);
+  return expanded;
+}
+
+function withLintStaged(expanded) {
   const pkg = loadPackageJson();
   if (
     /lint-staged/i.test(expanded) &&
@@ -708,6 +713,20 @@ export function expandTaskRefs(text) {
     expanded += "\n# lint-staged: " + JSON.stringify(pkg["lint-staged"]);
   }
   return expanded;
+}
+
+export function expandTaskRefs(text) {
+  if (!text) return text;
+  const seen = new Set();
+  let expanded = text;
+  let frontier = [[text, "."]];
+  for (let depth = 0; depth < 3 && frontier.length; depth++) {
+    const next = [];
+    const queue = frontier.flatMap(([t, d]) => dirTaskRefs(t, d));
+    while (queue.length) expanded = processTaskRef(queue, seen, next, expanded);
+    frontier = next;
+  }
+  return withLintStaged(expanded);
 }
 
 const GH_USES_RE = /^\s*(?:-\s*)?uses:\s*["']?(\.\/[^\s"'@#]+)/gm;
