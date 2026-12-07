@@ -1,5 +1,71 @@
 import { at, q, list, verdict } from "../verdicts/helpers.mjs";
 
+function where(e) {
+  return e.cloud_agent
+    ? at(e.path, e.line)
+    : `${at(e.path, e.line)}, named at ${at(e.named_by[0].file, e.named_by[0].line)}`;
+}
+
+function prompt(e) {
+  return `${e.label} prompts (${e.markers
+    .map((m) => `${q(m.marker)} at ${at(m.file, m.line)}`)
+    .slice(0, 2)
+    .join(", ")})`;
+}
+
+function cleanUsableVerdict(usable) {
+  const full = usable.find((e) => !e.missing.length && !e.mac_only);
+  if (full)
+    return verdict(
+      "Pass",
+      `No prompts in ${list(
+        usable.map((e) => `${e.label} (${where(e)})`),
+        2,
+      )}.`,
+    );
+  const mac = usable.find((e) => e.mac_only);
+  if (mac) {
+    const m = mac.mac_only;
+    return verdict(
+      "Partial",
+      `macOS-only setup: ${mac.label} (${where(mac)}) installs only with brew (${at(m.file, m.line)}${m.text ? ` ${q(m.text)}` : ""}) and never checks the OS; cloud agents run Linux.`,
+      `Branch ${mac.label} on the OS (uname or $OSTYPE) and install with apt-get -y (or the toolchain's own installer) on Linux.`,
+    );
+  }
+  const e = usable.reduce((m, x) =>
+    x.missing.length < m.missing.length ? x : m,
+  );
+  return {
+    ...verdict(
+      "Partial",
+      `${e.label} (${where(e)}) installs ${e.installs.length ? list(e.installs, 4) : "no detected toolchain"}, not ${list(e.missing, 4)} (inventory.ecosystems.detected).`,
+      `Install ${list(e.missing, 4)} in ${e.label} too, with no prompts.`,
+    ),
+    confidence: "candidate",
+  };
+}
+
+function flaggedPromptVerdict(flagged) {
+  const v = verdict(
+    "Partial",
+    `${list(flagged.map(prompt), 1)}; a cloud agent has no terminal to answer.`,
+    `Make ${flagged[0].label} non-interactive: add -y / --yes, drop interactive logins (use a token from the environment) and read -p prompts.`,
+  );
+  return flagged.every((e) => e.guarded)
+    ? {
+        ...v,
+        evidence: `${v.evidence.slice(0, -1)}; the script checks for a terminal or CI, so confirm the prompt is skipped headless.`,
+        confidence: "candidate",
+      }
+    : v;
+}
+
+function scoreUsable(usable) {
+  const flagged = usable.filter((e) => e.markers.length);
+  if (!flagged.length) return cleanUsableVerdict(usable);
+  return flaggedPromptVerdict(flagged);
+}
+
 export const check = {
   id: "non-interactive-bootstrap",
 
@@ -18,61 +84,7 @@ export const check = {
     const usable = native.filter((e) =>
       e.cloud_agent ? e.calls_setup.length : e.named_by.length,
     );
-    const where = (e) =>
-      e.cloud_agent
-        ? at(e.path, e.line)
-        : `${at(e.path, e.line)}, named at ${at(e.named_by[0].file, e.named_by[0].line)}`;
-    const prompt = (e) =>
-      `${e.label} prompts (${e.markers
-        .map((m) => `${q(m.marker)} at ${at(m.file, m.line)}`)
-        .slice(0, 2)
-        .join(", ")})`;
-    if (usable.length) {
-      const flagged = usable.filter((e) => e.markers.length);
-      if (!flagged.length) {
-        const full = usable.find((e) => !e.missing.length && !e.mac_only);
-        if (full)
-          return verdict(
-            "Pass",
-            `No prompts in ${list(
-              usable.map((e) => `${e.label} (${where(e)})`),
-              2,
-            )}.`,
-          );
-        const mac = usable.find((e) => e.mac_only);
-        if (mac) {
-          const m = mac.mac_only;
-          return verdict(
-            "Partial",
-            `macOS-only setup: ${mac.label} (${where(mac)}) installs only with brew (${at(m.file, m.line)}${m.text ? ` ${q(m.text)}` : ""}) and never checks the OS; cloud agents run Linux.`,
-            `Branch ${mac.label} on the OS (uname or $OSTYPE) and install with apt-get -y (or the toolchain's own installer) on Linux.`,
-          );
-        }
-        const e = usable.reduce((m, x) =>
-          x.missing.length < m.missing.length ? x : m,
-        );
-        return {
-          ...verdict(
-            "Partial",
-            `${e.label} (${where(e)}) installs ${e.installs.length ? list(e.installs, 4) : "no detected toolchain"}, not ${list(e.missing, 4)} (inventory.ecosystems.detected).`,
-            `Install ${list(e.missing, 4)} in ${e.label} too, with no prompts.`,
-          ),
-          confidence: "candidate",
-        };
-      }
-      const v = verdict(
-        "Partial",
-        `${list(flagged.map(prompt), 1)}; a cloud agent has no terminal to answer.`,
-        `Make ${flagged[0].label} non-interactive: add -y / --yes, drop interactive logins (use a token from the environment) and read -p prompts.`,
-      );
-      return flagged.every((e) => e.guarded)
-        ? {
-            ...v,
-            evidence: `${v.evidence.slice(0, -1)}; the script checks for a terminal or CI, so confirm the prompt is skipped headless.`,
-            confidence: "candidate",
-          }
-        : v;
-    }
+    if (usable.length) return scoreUsable(usable);
     const unnamed = native.filter((e) => !e.cloud_agent);
     if (unnamed.length) {
       const e = unnamed[0];
