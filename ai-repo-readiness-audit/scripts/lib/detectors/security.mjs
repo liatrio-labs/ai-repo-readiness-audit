@@ -1000,56 +1000,70 @@ export function parseDurationToMinutes(s) {
   return matched ? Math.round(total) : null;
 }
 
+function pushTimeout(values, raw, minutes) {
+  if (minutes !== null && Number.isFinite(minutes)) {
+    values.push({ raw: String(raw), minutes });
+  }
+}
+
+function matchIntTimeouts(content, re, values) {
+  for (const m of content.matchAll(re)) {
+    pushTimeout(values, m[1], parseInt(m[1], 10));
+  }
+}
+
+function matchDurationTimeouts(content, re, values) {
+  for (const m of content.matchAll(re)) {
+    pushTimeout(values, m[1], parseDurationToMinutes(m[1]));
+  }
+}
+
+function jenkinsTimeoutMinutes(n, unit) {
+  if (unit === "HOURS") return n * 60;
+  if (unit === "SECONDS") return Math.round(n / 60);
+  if (unit === "DAYS") return n * 60 * 24;
+  return n;
+}
+
+function extractJenkinsTimeouts(content, values) {
+  for (const m of content.matchAll(
+    /timeout\s*\(\s*time\s*:\s*(\d+)\s*,\s*unit\s*:\s*['"]([A-Z]+)['"]/g,
+  )) {
+    const n = parseInt(m[1], 10);
+    const unit = m[2].toUpperCase();
+    pushTimeout(values, `${n} ${unit}`, jenkinsTimeoutMinutes(n, unit));
+  }
+}
+
 export function extractTimeouts(content, provider) {
   if (!content) return [];
   const values = [];
-  const pushVal = (raw, minutes) => {
-    if (minutes !== null && Number.isFinite(minutes)) {
-      values.push({ raw: String(raw), minutes });
-    }
-  };
   switch (provider) {
     case "github-actions":
-      for (const m of content.matchAll(/timeout-minutes\s*:\s*(\d+)/g)) {
-        pushVal(m[1], parseInt(m[1], 10));
-      }
+      matchIntTimeouts(content, /timeout-minutes\s*:\s*(\d+)/g, values);
       break;
     case "gitlab-ci":
-      for (const m of content.matchAll(
+      matchDurationTimeouts(
+        content,
         /^\s*timeout\s*:\s*["']?([^"\n#]+)["']?/gm,
-      )) {
-        pushVal(m[1], parseDurationToMinutes(m[1]));
-      }
+        values,
+      );
       break;
     case "azure-pipelines":
-      for (const m of content.matchAll(/timeoutInMinutes\s*:\s*(\d+)/g)) {
-        pushVal(m[1], parseInt(m[1], 10));
-      }
+      matchIntTimeouts(content, /timeoutInMinutes\s*:\s*(\d+)/g, values);
       break;
     case "circleci":
-      for (const m of content.matchAll(
+      matchDurationTimeouts(
+        content,
         /no_output_timeout\s*:\s*["']?([^"\n#]+)["']?/g,
-      )) {
-        pushVal(m[1], parseDurationToMinutes(m[1]));
-      }
+        values,
+      );
       break;
     case "bitbucket-pipelines":
-      for (const m of content.matchAll(/^\s*max-time\s*:\s*(\d+)/gm)) {
-        pushVal(m[1], parseInt(m[1], 10));
-      }
+      matchIntTimeouts(content, /^\s*max-time\s*:\s*(\d+)/gm, values);
       break;
     case "jenkins":
-      for (const m of content.matchAll(
-        /timeout\s*\(\s*time\s*:\s*(\d+)\s*,\s*unit\s*:\s*['"]([A-Z]+)['"]/g,
-      )) {
-        const n = parseInt(m[1], 10);
-        const unit = m[2].toUpperCase();
-        let mins = n;
-        if (unit === "HOURS") mins = n * 60;
-        else if (unit === "SECONDS") mins = Math.round(n / 60);
-        else if (unit === "DAYS") mins = n * 60 * 24;
-        pushVal(`${n} ${unit}`, mins);
-      }
+      extractJenkinsTimeouts(content, values);
       break;
   }
   return values;
