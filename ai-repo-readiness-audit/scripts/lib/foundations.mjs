@@ -341,6 +341,139 @@ const BUILD_RE =
   /\b(?:build|compile|assemble|package)\b|^(?:cargo|go|dotnet|swift|zig)\s+(?:build|test)\b|^(?:make|just|task)$/;
 const INSTALL_PKG_RE =
   /^(?:(?:python3?\s+-m\s+)?pip3?|uv(?:\s+pip)?|npm|yarn|pnpm|bun|poetry|pdm|pipenv|cargo|gem|composer)\s+(?:install|add|i)\b|^go\s+(?:get|install)\b/;
+
+function pushExtractedStep(
+  steps,
+  seen,
+  c,
+  s,
+  path,
+  startAt,
+  resolves,
+  library,
+) {
+  if (seen.has(c.command)) return 0;
+  seen.add(c.command);
+  const line = c.line + s.start;
+  const installing = INSTALL_PKG_RE.test(c.command);
+  const verifying = !installing && isVerify(c.command);
+  const resolved = c.elsewhere || requiredTargets(c.command).every(resolves);
+  if (library && !installing && (verifying || BUILD_RE.test(c.command))) {
+    steps.push({ line, command: c.command, resolved, starts: true });
+    return 0;
+  }
+  if (verifying) return 1;
+  steps.push({
+    line,
+    command: c.command,
+    resolved,
+    starts:
+      startAt.has(`${path}:${line}`) || startAt.has(`${path}\0${c.command}`),
+  });
+  return 0;
+}
+
+function collectPathSteps(
+  path,
+  raw,
+  sections,
+  startCommands,
+  startAt,
+  resolves,
+  library,
+) {
+  const seen = new Set();
+  const steps = [];
+  let verify = 0;
+  for (const s of sections) {
+    for (const c of extractCommands(raw.slice(s.start, s.end).join("\n"))) {
+      verify += pushExtractedStep(
+        steps,
+        seen,
+        c,
+        s,
+        path,
+        startAt,
+        resolves,
+        library,
+      );
+    }
+    for (const c of startCommands) {
+      if (
+        c.file !== path ||
+        c.line <= s.start ||
+        c.line > s.end ||
+        seen.has(c.command)
+      )
+        continue;
+      seen.add(c.command);
+      steps.push({
+        line: c.line,
+        command: c.command,
+        resolved: c.resolves,
+        starts: true,
+      });
+    }
+  }
+  steps.sort((a, b) => a.line - b.line);
+  return { steps, verify };
+}
+
+function trimStepsToRun(steps, path, startCommands) {
+  let run = steps.findIndex((s) => s.starts);
+  if (run !== -1) {
+    steps.splice(run + 1);
+    return run;
+  }
+  const last = Math.max(...steps.map((s) => s.line));
+  const later = startCommands
+    .filter((c) => c.file === path && c.line > last)
+    .sort((a, b) => b.resolves - a.resolves || a.line - b.line)[0];
+  if (!later) return -1;
+  steps.push({
+    line: later.line,
+    command: later.command,
+    resolved: later.resolves,
+    starts: true,
+  });
+  return steps.length - 1;
+}
+
+function rankRunPath(c) {
+  return (
+    (c.reaches_run ? 0 : 1e7) +
+    (c.step_count <= 5 && !c.unresolved_count ? 0 : 1e6) +
+    c.unresolved_count * 100 +
+    c.step_count
+  );
+}
+
+function runPathCandidate(path, startCommands, startAt, resolves, library) {
+  const raw = (readSafe(path) ?? "").split(/\r?\n/);
+  const sections = setupSections(raw);
+  const { steps, verify } = collectPathSteps(
+    path,
+    raw,
+    sections,
+    startCommands,
+    startAt,
+    resolves,
+    library,
+  );
+  if (!steps.length) return null;
+  const run = trimStepsToRun(steps, path, startCommands);
+  return {
+    path,
+    headings: sections.map((s) => `:${s.line} ${s.heading}`).slice(0, 3),
+    ranges: sections.map((s) => [s.start + 1, s.end]),
+    step_count: steps.length,
+    unresolved_count: steps.filter((s) => !s.resolved).length,
+    reaches_run: run !== -1,
+    verify_skipped: verify,
+    steps: steps.slice(0, LIMITS.sample),
+  };
+}
+
 function runPath(facts, startCommands = [], library = false) {
   const startAt = new Set(
     startCommands.flatMap((c) => [
@@ -354,94 +487,11 @@ function runPath(facts, startCommands = [], library = false) {
   const docs = frontDocs(facts);
   const candidates = [];
   for (const path of docs) {
-    const raw = (readSafe(path) ?? "").split(/\r?\n/);
-    const sections = setupSections(raw);
-    const seen = new Set();
-    const steps = [];
-    let verify = 0;
-    for (const s of sections) {
-      for (const c of extractCommands(raw.slice(s.start, s.end).join("\n"))) {
-        if (seen.has(c.command)) continue;
-        seen.add(c.command);
-        const line = c.line + s.start;
-        const installing = INSTALL_PKG_RE.test(c.command);
-        const verifying = !installing && isVerify(c.command);
-        if (library && !installing && (verifying || BUILD_RE.test(c.command))) {
-          steps.push({
-            line,
-            command: c.command,
-            resolved: c.elsewhere || requiredTargets(c.command).every(resolves),
-            starts: true,
-          });
-          continue;
-        }
-        if (verifying) {
-          verify++;
-          continue;
-        }
-        steps.push({
-          line,
-          command: c.command,
-          resolved: c.elsewhere || requiredTargets(c.command).every(resolves),
-          starts:
-            startAt.has(`${path}:${line}`) ||
-            startAt.has(`${path}\0${c.command}`),
-        });
-      }
-      for (const c of startCommands) {
-        if (
-          c.file !== path ||
-          c.line <= s.start ||
-          c.line > s.end ||
-          seen.has(c.command)
-        )
-          continue;
-        seen.add(c.command);
-        steps.push({
-          line: c.line,
-          command: c.command,
-          resolved: c.resolves,
-          starts: true,
-        });
-      }
-    }
-    steps.sort((a, b) => a.line - b.line);
-    if (!steps.length) continue;
-    let run = steps.findIndex((s) => s.starts);
-    if (run !== -1) steps.splice(run + 1);
-    else {
-      const last = Math.max(...steps.map((s) => s.line));
-      const later = startCommands
-        .filter((c) => c.file === path && c.line > last)
-        .sort((a, b) => b.resolves - a.resolves || a.line - b.line)[0];
-      if (later) {
-        steps.push({
-          line: later.line,
-          command: later.command,
-          resolved: later.resolves,
-          starts: true,
-        });
-        run = steps.length - 1;
-      }
-    }
-    candidates.push({
-      path,
-      headings: sections.map((s) => `:${s.line} ${s.heading}`).slice(0, 3),
-      ranges: sections.map((s) => [s.start + 1, s.end]),
-      step_count: steps.length,
-      unresolved_count: steps.filter((s) => !s.resolved).length,
-      reaches_run: run !== -1,
-      verify_skipped: verify,
-      steps: steps.slice(0, LIMITS.sample),
-    });
+    const c = runPathCandidate(path, startCommands, startAt, resolves, library);
+    if (c) candidates.push(c);
   }
-  const rank = (c) =>
-    (c.reaches_run ? 0 : 1e7) +
-    (c.step_count <= 5 && !c.unresolved_count ? 0 : 1e6) +
-    c.unresolved_count * 100 +
-    c.step_count;
   const best = candidates.reduce(
-    (m, c) => (m === null || rank(c) < rank(m) ? c : m),
+    (m, c) => (m === null || rankRunPath(c) < rankRunPath(m) ? c : m),
     null,
   );
   return {
