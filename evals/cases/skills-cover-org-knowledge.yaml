@@ -1,0 +1,171 @@
+- description: A skill tied to the repo
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: Pass
+    expect_cite: deploy-billing-api
+    files:
+      go.mod: &billing-gomod |
+        module github.com/acme/billing-api
+
+        go 1.24
+
+        require github.com/go-chi/chi/v5 v5.2.1
+      .agents/skills/deploy-billing-api/SKILL.md: &deploy-skill |
+        ---
+        name: deploy-billing-api
+        description: Use when deploying billing-api to staging or production. Runs the Helm upgrade, watches the canary dashboard and rolls back on a failed health check.
+        ---
+
+        # Deploy billing-api
+
+        1. Run `make deploy ENV=staging` and wait for the rollout.
+        2. Watch the canary dashboard for 15 minutes.
+        3. If a health check fails, run `make rollback ENV=staging`.
+        4. Repeat with `ENV=production` once staging is green.
+      .agents/skills/brainstorming/SKILL.md: &brainstorming-skill |
+        ---
+        name: brainstorming
+        description: Use before any creative work. Explores intent, requirements and options with the user before writing code.
+        ---
+
+        # Brainstorming
+
+        Ask one question at a time until the goal is clear.
+        Offer two or three approaches with their trade-offs.
+        Write the agreed design down before any code.
+
+- description: Only general-purpose skills
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: Partial
+    expect_cite: brainstorming|code-review|general
+    files:
+      pyproject.toml: |
+        [project]
+        name = "ledger-service"
+        version = "0.4.0"
+        dependencies = ["fastapi>=0.115"]
+      .agents/skills/brainstorming/SKILL.md: *brainstorming-skill
+      .agents/skills/code-review/SKILL.md: |
+        ---
+        name: code-review
+        description: Use when reviewing a pull request. Checks correctness, test coverage and readability, then writes review comments.
+        ---
+
+        # Code review
+
+        Read the diff top to bottom before commenting.
+        Flag correctness issues first, then missing tests, then readability.
+        Suggest a concrete change for every comment.
+      .agents/skills/ai-repo-readiness-audit/SKILL.md: |
+        ---
+        name: ai-repo-readiness-audit
+        description: Audit a git repository for AI-native readiness against the Liatrio AI Native Repo Checklist.
+        ---
+
+        # AI Readiness Audit
+
+        Run the facts script, score each check, then write and render the report.
+
+- description: Some skills are stubs
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: Partial
+    expect_cite: api-conventions
+    files:
+      go.mod: *billing-gomod
+      .agents/skills/deploy-billing-api/SKILL.md: *deploy-skill
+      .agents/skills/api-conventions/SKILL.md: |
+        ---
+        name: api-conventions
+        description: API conventions.
+        ---
+
+        Follow best practices.
+
+- description: Every skill is a stub
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: Fail
+    expect_cite: testing|conventions|stub
+    files:
+      package.json: &node-package |
+        {
+          "name": "storefront",
+          "version": "1.2.0",
+          "scripts": { "test": "vitest run" }
+        }
+      .agents/skills/testing/SKILL.md: |
+        ---
+        name: testing
+        description: Testing.
+        ---
+      .agents/skills/conventions/SKILL.md: |
+        ---
+        name: conventions
+        description: Conventions.
+        ---
+
+        Follow best practices.
+        TODO
+
+- description: No committed skills
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: N/A
+    expect_cite: detected|committed|ships agent skills
+    files:
+      package.json: *node-package
+    untracked:
+      .claude/skills/frontend-design/SKILL.md: |
+        ---
+        name: frontend-design
+        description: Use when building UI. Picks type, spacing and color before writing components.
+        ---
+
+        Choose a type scale first, then spacing, then color.
+
+- description: React skill in a Go repo
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: Partial
+    expect_cite: react
+    files:
+      go.mod: |
+        module github.com/acme/ledger
+
+        go 1.24
+
+        require (
+        	github.com/go-chi/chi/v5 v5.2.1
+        	github.com/jackc/pgx/v5 v5.7.2
+        )
+      .agents/skills/react-best-practices/SKILL.md: |
+        ---
+        name: react-best-practices
+        description: Use when writing React components. Rules of hooks, memoization and server components.
+        ---
+
+        # React
+
+        Call hooks at the top level of a component, never in conditions.
+        Memoize only after measuring a slow render.
+        Fetch data in server components where the framework supports them.
+      .agents/skills/brainstorming/SKILL.md: *brainstorming-skill
+
+- description: Flagged a stub, but isn't
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: Pass
+    expect_cite: release-billing-api
+    files:
+      go.mod: *billing-gomod
+      .agents/skills/release-billing-api/SKILL.md: |
+        ---
+        name: release-billing-api
+        description: Release billing-api.
+        ---
+
+        Release best practices: tag main with `make release`.
+        Rollback best practices: `make rollback` within 15 min.
+      .agents/skills/brainstorming/SKILL.md: *brainstorming-skill

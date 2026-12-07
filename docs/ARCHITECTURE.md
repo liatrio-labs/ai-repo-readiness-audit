@@ -44,6 +44,10 @@ Flow: config (`.ai-readiness.jsonc`) → facts (`audit.mjs` calls `scripts/lib/h
 
 `.github/workflows/readiness.yml` runs this skill on the repo itself with the agent, weekly and on demand, and opens a PR from the bot branch `chore/audit-refresh` with the refreshed `docs/ai-native-audit.{json,html}`. It is report-only. Setup, auth, guardrails and the Octo STS policy (`.github/chainguard/readiness.sts.yaml`) are in `docs/DEVELOPMENT.md`, "Readiness audit refresh".
 
+### Prompt evals
+
+`evals/` tests the skill's prompts with promptfoo, apart from the `node:test` suites. `evals/prompts/unit.mjs` builds a check's input the way a real audit does: it imports the rubric parser in `scripts/lib/worklist.mjs` that `worklist.mjs` uses, so evals always test the rubric text the skill ships, and `evals/lib/fixture-repo.mjs` commits each case's files from `evals/cases/<check-id>.yaml` to a temporary repo and runs the real `audit.mjs`, so the facts come from the shipped detectors. `evals/providers/anthropic.mjs` calls Claude through `@anthropic-ai/sdk`, which finds its own credentials (a local sign-in, an API key, or workload identity federation in CI), and `evals/lib/assert-changes.mjs` grades judgment and format apart. promptfoo and the SDK are dev dependencies; the skill itself still runs on Node.js built-ins only. How to run them: `docs/DEVELOPMENT.md`, "Prompt evals".
+
 ### Audit output schema
 
 ```text

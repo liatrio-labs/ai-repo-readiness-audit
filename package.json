@@ -10,14 +10,20 @@
     "lint:md": "markdownlint-cli2 \"**/*.md\"",
     "lint:js": "eslint .",
     "lint:knip": "knip",
-    "test": "node --test \"tests/scripts/**/*.test.mjs\""
+    "test": "node --test \"tests/scripts/**/*.test.mjs\"",
+    "eval": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_FAILED_TEST_EXIT_CODE=0 promptfoo eval -c evals/promptfooconfig.yaml -o evals/results/latest.json",
+    "posteval": "node evals/summarize.mjs evals/results/latest.json",
+    "eval:repeat": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_FAILED_TEST_EXIT_CODE=0 promptfoo eval -c evals/promptfooconfig.yaml -o evals/results/latest.json --repeat 3",
+    "posteval:repeat": "node evals/summarize.mjs evals/results/latest.json"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.15.0",
     "knip": "^6.48.0",
     "markdownlint-cli2": "^0.24.2",
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.1",
+    "promptfoo": "^0.127.0"
   },
   "overrides": {
     "re2js": "^2.8.7",
