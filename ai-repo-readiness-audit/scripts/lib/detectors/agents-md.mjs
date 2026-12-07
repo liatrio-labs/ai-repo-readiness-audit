@@ -473,6 +473,83 @@ function contextCodeBlocks(path) {
   return out;
 }
 
+function briefingForClaudeOnly(
+  pick,
+  both,
+  claude,
+  others,
+  claudeFile,
+  harnesses,
+) {
+  if (!claude)
+    return pick(
+      "none",
+      null,
+      `only ${claudeFile}, which no targeted harness (${harnesses.join(", ")}) reads`,
+    );
+  if (others) return pick("differ", claudeFile, both(`Only ${claudeFile}`));
+  return pick(
+    "read",
+    claudeFile,
+    `only ${claudeFile}, and Claude Code is the only harness`,
+  );
+}
+
+function briefingForImportExtra(pick, both, offender, claude, others, setup) {
+  if (claude && others)
+    return pick(
+      "differ",
+      setup.agents,
+      both(
+        `${offender("import_extra")} imports AGENTS.md and adds lines of its own`,
+      ),
+    );
+  return pick(
+    "read",
+    setup.agents,
+    claude
+      ? `${offender("import_extra")} imports AGENTS.md and adds lines; Claude Code reads both`
+      : "no targeted harness reads CLAUDE.md",
+  );
+}
+
+function briefingForUnlinked(
+  pick,
+  both,
+  offender,
+  claude,
+  others,
+  setup,
+  claudeFile,
+) {
+  const copy = setup.claude.every((c) => c.role !== "unlinked" || c.is_copy);
+  if (copy)
+    return pick(
+      "read",
+      setup.agents,
+      `${claudeFile} is a copy of AGENTS.md`,
+      false,
+    );
+  const own = offender("unlinked");
+  if (claude && others)
+    return pick(
+      "differ",
+      setup.agents,
+      both(`AGENTS.md and ${own} aren't linked`),
+    );
+  if (claude)
+    return pick(
+      "read",
+      own,
+      `AGENTS.md and ${own} aren't linked, and Claude Code is the only harness`,
+    );
+  return pick(
+    "read",
+    setup.agents,
+    `AGENTS.md and ${own} aren't linked, and no targeted harness reads CLAUDE.md`,
+  );
+}
+
 export function selectBriefing(setup, harnesses, harnessSource) {
   const claude = harnesses.some(isClaudeHarness);
   const others = harnesses.some((h) => !isClaudeHarness(h));
@@ -549,64 +626,33 @@ export function selectBriefing(setup, harnesses, harnessSource) {
         false,
       );
     case "claude_only":
-      if (!claude)
-        return pick(
-          "none",
-          null,
-          `only ${claudeFile}, which no targeted harness (${harnesses.join(", ")}) reads`,
-        );
-      if (others) return pick("differ", claudeFile, both(`Only ${claudeFile}`));
-      return pick(
-        "read",
+      return briefingForClaudeOnly(
+        pick,
+        both,
+        claude,
+        others,
         claudeFile,
-        `only ${claudeFile}, and Claude Code is the only harness`,
+        harnesses,
       );
     case "import_extra":
-      if (claude && others)
-        return pick(
-          "differ",
-          setup.agents,
-          both(
-            `${offender("import_extra")} imports AGENTS.md and adds lines of its own`,
-          ),
-        );
-      return pick(
-        "read",
-        setup.agents,
-        claude
-          ? `${offender("import_extra")} imports AGENTS.md and adds lines; Claude Code reads both`
-          : "no targeted harness reads CLAUDE.md",
+      return briefingForImportExtra(
+        pick,
+        both,
+        offender,
+        claude,
+        others,
+        setup,
       );
-    default: {
-      const copy = setup.claude.every(
-        (c) => c.role !== "unlinked" || c.is_copy,
+    default:
+      return briefingForUnlinked(
+        pick,
+        both,
+        offender,
+        claude,
+        others,
+        setup,
+        claudeFile,
       );
-      if (copy)
-        return pick(
-          "read",
-          setup.agents,
-          `${claudeFile} is a copy of AGENTS.md`,
-          false,
-        );
-      const own = offender("unlinked");
-      if (claude && others)
-        return pick(
-          "differ",
-          setup.agents,
-          both(`AGENTS.md and ${own} aren't linked`),
-        );
-      if (claude)
-        return pick(
-          "read",
-          own,
-          `AGENTS.md and ${own} aren't linked, and Claude Code is the only harness`,
-        );
-      return pick(
-        "read",
-        setup.agents,
-        `AGENTS.md and ${own} aren't linked, and no targeted harness reads CLAUDE.md`,
-      );
-    }
   }
 }
 
