@@ -67,16 +67,17 @@ function configuredTool(root, dirs) {
   return looksLiatrio(dirs) ? "liatrio" : "generic";
 }
 
-export function detectSpecs(paths = {}) {
-  const entry = paths.specs;
+function searchedSpecPaths(entry) {
   const configured = entry?.paths ?? [];
-  const searched = [
+  if (entry?.replace) return [...configured];
+  return [
     ...configured,
-    ...(entry?.replace
-      ? []
-      : BUILT_IN_SEARCHED.filter((d) => !configured.includes(d))),
+    ...BUILT_IN_SEARCHED.filter((d) => !configured.includes(d)),
   ];
-  const found = (root, subdirCount, tool, source) => ({
+}
+
+function makeFound(searched) {
+  return (root, subdirCount, tool, source) => ({
     detected: true,
     root,
     subdir_count: subdirCount,
@@ -84,38 +85,49 @@ export function detectSpecs(paths = {}) {
     source,
     searched,
   });
+}
+
+function markdownSpecDirs(dir, tool = null) {
+  return specDirs(dir, tool).filter(hasMarkdown);
+}
+
+function detectFromConfigured(configured, found) {
   for (const dir of configured) {
     if (!isDir(dir)) continue;
-    const dirs = specDirs(
+    const dirs = markdownSpecDirs(
       dir,
       dir === OPENSPEC_ROOT ? "openspec" : null,
-    ).filter(hasMarkdown);
+    );
     if (dirs.length)
       return found(dir, dirs.length, configuredTool(dir, dirs), "config");
   }
-  if (!entry?.replace) {
-    for (const dir of SPEC_DIR_CANDIDATES) {
-      if (!isDir(dir)) continue;
-      const dirs = specDirs(dir, null).filter(hasMarkdown);
-      if (dirs.length < 2) continue;
-      const tool =
-        dir === "specs" && isDir(".specify")
-          ? "spec-kit"
-          : looksLiatrio(dirs)
-            ? "liatrio"
-            : "generic";
-      return found(dir, dirs.length, tool, "built-in");
-    }
-    const kiro = specDirs(KIRO_ROOT, "kiro");
-    if (kiro.length) return found(KIRO_ROOT, kiro.length, "kiro", "built-in");
-    if (isDir(".specify")) {
-      const kit = specDirs("specs", "spec-kit");
-      if (kit.length) return found("specs", kit.length, "spec-kit", "built-in");
-    }
-    const open = specDirs(OPENSPEC_ROOT, "openspec");
-    if (open.length)
-      return found(OPENSPEC_ROOT, open.length, "openspec", "built-in");
+  return null;
+}
+
+function detectFromBuiltInCandidates(found) {
+  for (const dir of SPEC_DIR_CANDIDATES) {
+    if (!isDir(dir)) continue;
+    const dirs = markdownSpecDirs(dir);
+    if (dirs.length < 2) continue;
+    return found(dir, dirs.length, configuredTool(dir, dirs), "built-in");
   }
+  return null;
+}
+
+function detectFromBuiltInTools(found) {
+  const kiro = specDirs(KIRO_ROOT, "kiro");
+  if (kiro.length) return found(KIRO_ROOT, kiro.length, "kiro", "built-in");
+  if (isDir(".specify")) {
+    const kit = specDirs("specs", "spec-kit");
+    if (kit.length) return found("specs", kit.length, "spec-kit", "built-in");
+  }
+  const open = specDirs(OPENSPEC_ROOT, "openspec");
+  if (open.length)
+    return found(OPENSPEC_ROOT, open.length, "openspec", "built-in");
+  return null;
+}
+
+function undetectedSpecs(searched) {
   return {
     detected: false,
     root: null,
@@ -124,6 +136,21 @@ export function detectSpecs(paths = {}) {
     source: null,
     searched,
   };
+}
+
+export function detectSpecs(paths = {}) {
+  const entry = paths.specs;
+  const configured = entry?.paths ?? [];
+  const searched = searchedSpecPaths(entry);
+  const found = makeFound(searched);
+  const hit = detectFromConfigured(configured, found);
+  if (hit) return hit;
+  if (entry?.replace) return undetectedSpecs(searched);
+  return (
+    detectFromBuiltInCandidates(found) ??
+    detectFromBuiltInTools(found) ??
+    undetectedSpecs(searched)
+  );
 }
 
 export const TOOL_SPEC_ROOTS = [
