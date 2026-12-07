@@ -236,56 +236,74 @@ function checkKeys(obj, known, prefix, warn) {
   }
 }
 
+function normalizeListAnswer(name, value, values, warn) {
+  if (!Array.isArray(value)) {
+    warn(`${name} must be a list (ignored)`);
+    return null;
+  }
+  const out = [];
+  for (const v of value) {
+    const s = typeof v === "string" ? v.trim().toLowerCase() : v;
+    if (!values.includes(s))
+      warn(`${name}: ${show(v)} is not one of ${values.join(" | ")} (ignored)`);
+    else if (!out.includes(s)) out.push(s);
+  }
+  return out.length ? out : null;
+}
+
+function normalizeMonorepoAnswer(name, value, warn) {
+  if (typeof value === "string" && value.trim().toLowerCase() === "no")
+    return "no";
+  if (!Array.isArray(value)) {
+    warn(`${name} must be "no" or a list of package globs (ignored)`);
+    return null;
+  }
+  const out = [];
+  for (const v of value) {
+    if (typeof v !== "string" || !v.trim())
+      warn(`${name}: ${show(v)} is not a package glob (ignored)`);
+    else if (!out.includes(v.trim())) out.push(v.trim());
+  }
+  return out.length ? out : null;
+}
+
+function normalizeFreeTextAnswer(value) {
+  const text = value
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim()
+    .slice(0, 80);
+  if (/^(?:nowhere|none|nothing|n\/a)$/i.test(text)) return "no";
+  if (text && !/^(?:unknown|not sure|unsure|don'?t know)$/i.test(text))
+    return text;
+  return null;
+}
+
+function allowedAnswerLabels(spec) {
+  return [...spec.values, ...(spec.text ? [spec.text] : [])].join(" | ");
+}
+
+function normalizeEnumAnswer(name, value, spec, warn) {
+  const s = typeof value === "string" ? value.trim().toLowerCase() : value;
+  if (spec.values.includes(s)) return s;
+  if (spec.text && typeof value === "string") {
+    const text = normalizeFreeTextAnswer(value);
+    if (text !== null) return text;
+  }
+  warn(
+    `${name}: ${show(value)} is not one of ${allowedAnswerLabels(spec)} (ignored)`,
+  );
+  return null;
+}
+
 export function normalizeAnswer(key, value, warn = () => {}) {
   const spec = SCHEMA.answers[key];
   const name = `answers.${key}`;
   if (value === null || value === undefined) return null;
-  if (spec.type === "list") {
-    if (!Array.isArray(value)) {
-      warn(`${name} must be a list (ignored)`);
-      return null;
-    }
-    const out = [];
-    for (const v of value) {
-      const s = typeof v === "string" ? v.trim().toLowerCase() : v;
-      if (!spec.values.includes(s))
-        warn(
-          `${name}: ${show(v)} is not one of ${spec.values.join(" | ")} (ignored)`,
-        );
-      else if (!out.includes(s)) out.push(s);
-    }
-    return out.length ? out : null;
-  }
-  if (spec.type === "monorepo") {
-    if (typeof value === "string" && value.trim().toLowerCase() === "no")
-      return "no";
-    if (!Array.isArray(value)) {
-      warn(`${name} must be "no" or a list of package globs (ignored)`);
-      return null;
-    }
-    const out = [];
-    for (const v of value) {
-      if (typeof v !== "string" || !v.trim())
-        warn(`${name}: ${show(v)} is not a package glob (ignored)`);
-      else if (!out.includes(v.trim())) out.push(v.trim());
-    }
-    return out.length ? out : null;
-  }
-  const s = typeof value === "string" ? value.trim().toLowerCase() : value;
-  if (spec.values.includes(s)) return s;
-  if (spec.text && typeof value === "string") {
-    const text = value
-      .replace(/[\s\p{Cc}]+/gu, " ")
-      .trim()
-      .slice(0, 80);
-    if (/^(?:nowhere|none|nothing|n\/a)$/i.test(text)) return "no";
-    if (text && !/^(?:unknown|not sure|unsure|don'?t know)$/i.test(text))
-      return text;
-  }
-  warn(
-    `${name}: ${show(value)} is not one of ${[...spec.values, ...(spec.text ? [spec.text] : [])].join(" | ")} (ignored)`,
-  );
-  return null;
+  if (spec.type === "list")
+    return normalizeListAnswer(name, value, spec.values, warn);
+  if (spec.type === "monorepo")
+    return normalizeMonorepoAnswer(name, value, warn);
+  return normalizeEnumAnswer(name, value, spec, warn);
 }
 
 function normalizePath(name, value, root, warn) {
