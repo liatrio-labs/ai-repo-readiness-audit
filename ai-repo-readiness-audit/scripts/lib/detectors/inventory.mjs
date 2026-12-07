@@ -330,20 +330,19 @@ function markerTables(key) {
     byName.get(name) ?? byExt.get(name.slice(name.lastIndexOf(".")));
 }
 
-export function detectEcosystems() {
-  const files = trackedFiles();
-  const manifestEco = markerTables("manifests");
+function lockfileEcoMap() {
   const lockEco = new Map();
   for (const [eco, def] of Object.entries(ECOSYSTEMS))
     for (const l of def.lockfiles) lockEco.set(l, eco);
+  return lockEco;
+}
 
+function pushEcoPath(map, eco, path) {
+  (map[eco] ??= []).push(path);
+}
+
+function countLanguageFiles() {
   const langCounts = new Map();
-  const manifests = {};
-  const lockfiles = {};
-  const push = (map, eco, path) => {
-    (map[eco] ??= []).push(path);
-  };
-
   for (const p of scanFiles().code) {
     const name = base(p);
     const dot = name.lastIndexOf(".");
@@ -351,14 +350,23 @@ export function detectEcosystems() {
       dot > 0 ? LANGUAGE_BY_EXT[name.slice(dot + 1).toLowerCase()] : null;
     if (lang) langCounts.set(lang, (langCounts.get(lang) ?? 0) + 1);
   }
+  return langCounts;
+}
+
+function collectManifestLockfiles(manifestEco, lockEco) {
+  const manifests = {};
+  const lockfiles = {};
   for (const p of scanFiles().clean) {
     const name = base(p);
     const me = manifestEco(name);
-    if (me) push(manifests, me, p);
+    if (me) pushEcoPath(manifests, me, p);
     const le = lockEco.get(name);
-    if (le) push(lockfiles, le, p);
+    if (le) pushEcoPath(lockfiles, le, p);
   }
+  return { manifests, lockfiles };
+}
 
+function languageBreakdown(langCounts) {
   const counted = [...langCounts.values()].reduce((a, b) => a + b, 0);
   const programming = [...langCounts]
     .filter(([l]) => !MARKUP.has(l))
@@ -371,22 +379,30 @@ export function detectEcosystems() {
       percent: Math.round((n / counted) * 1000) / 10,
     }));
   const primary = languages.find((l) => !MARKUP.has(l.language));
+  return { counted, programming, languages, primary };
+}
 
+function matchesByExtension(def, langFiles, programming) {
+  if (langFiles <= 0) return false;
+  if (def.by_extension) return langFiles >= 3;
+  return programming > 0 && langFiles / programming >= 0.1;
+}
+
+function sortManifestPaths(paths) {
+  return paths.sort(
+    (a, b) => depth(dirOf(a)) - depth(dirOf(b)) || a.localeCompare(b),
+  );
+}
+
+function buildDetected(manifests, lockfiles, langCounts, programming) {
   const detected = [];
   for (const [name, def] of Object.entries(ECOSYSTEMS)) {
-    const m = (manifests[name] ?? []).sort(
-      (a, b) => depth(dirOf(a)) - depth(dirOf(b)) || a.localeCompare(b),
-    );
+    const m = sortManifestPaths(manifests[name] ?? []);
     const langFiles = def.languages.reduce(
       (a, l) => a + (langCounts.get(l) ?? 0),
       0,
     );
-    const byExt =
-      langFiles > 0 &&
-      (def.by_extension
-        ? langFiles >= 3
-        : programming > 0 && langFiles / programming >= 0.1);
-    if (!m.length && !byExt) continue;
+    if (!m.length && !matchesByExtension(def, langFiles, programming)) continue;
     detected.push({
       name,
       detected_by: m.length ? "manifest" : "extension",
@@ -398,7 +414,21 @@ export function detectEcosystems() {
       dep_audit_tools: def.dep_audit_tools,
     });
   }
+  return detected;
+}
 
+export function detectEcosystems() {
+  const files = trackedFiles();
+  const manifestEco = markerTables("manifests");
+  const lockEco = lockfileEcoMap();
+  const langCounts = countLanguageFiles();
+  const { manifests, lockfiles } = collectManifestLockfiles(
+    manifestEco,
+    lockEco,
+  );
+  const { counted, programming, languages, primary } =
+    languageBreakdown(langCounts);
+  const detected = buildDetected(manifests, lockfiles, langCounts, programming);
   return {
     tracked_file_count: files.length,
     language_file_count: counted,
