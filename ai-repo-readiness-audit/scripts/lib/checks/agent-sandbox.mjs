@@ -1,6 +1,51 @@
 import { list, verdict } from "../verdicts/helpers.mjs";
 import { harnessSlug, sandboxFix } from "./lib/sandbox.mjs";
 
+function baseLevels(dc) {
+  return {
+    sandbox: dc.configs.length ? "configured" : null,
+    network: dc.firewall.length ? "configured" : null,
+    credentials: null,
+  };
+}
+
+function applyClaudeLevels(set, claudeOn, enforced, claude) {
+  if (claudeOn.length)
+    for (const n of ["sandbox", "network"])
+      set(n, enforced ? "configured" : "advisory");
+  if (
+    claude.some((c) => c.secret_deny_rules.length) &&
+    !claude.some((c) => c.default_mode === "bypassPermissions")
+  )
+    set("credentials", "configured");
+}
+
+function applyCodexLevels(set, codex) {
+  if (!codex) return;
+  const mode = codex.sandbox_mode;
+  if (mode === "read-only" || mode === "workspace-write")
+    set("sandbox", "configured");
+  if (
+    mode === "read-only" ||
+    (mode === "workspace-write" && codex.network_access !== "true")
+  )
+    set("network", "configured");
+}
+
+function applyGeminiLevels(set, gemini) {
+  if (gemini?.sandbox != null) set("sandbox", "configured");
+}
+
+function applyDocLevels(set, docs, names) {
+  for (const n of names) if (docs[n].length) set(n, "documented");
+}
+
+function applyHarnessLevels(slug, set, s, claudeOn, enforced) {
+  if (slug === "claude") applyClaudeLevels(set, claudeOn, enforced, s.claude);
+  else if (slug === "codex") applyCodexLevels(set, s.codex);
+  else if (slug === "gemini") applyGeminiLevels(set, s.gemini);
+}
+
 export const check = {
   id: "agent-sandbox",
 
@@ -20,38 +65,12 @@ export const check = {
     const claudeOn = s.claude.filter((c) => c.sandbox_enabled);
     const enforced = claudeOn.some((c) => c.fail_if_unavailable);
     const levels = (h) => {
-      const d = {
-        sandbox: dc.configs.length ? "configured" : null,
-        network: dc.firewall.length ? "configured" : null,
-        credentials: null,
-      };
+      const d = baseLevels(dc);
       const set = (n, level) => {
         d[n] ??= level;
       };
-      const slug = harnessSlug(h);
-      if (slug === "claude") {
-        // The Claude Code sandbox restricts network egress by default.
-        if (claudeOn.length)
-          for (const n of ["sandbox", "network"])
-            set(n, enforced ? "configured" : "advisory");
-        if (
-          s.claude.some((c) => c.secret_deny_rules.length) &&
-          !s.claude.some((c) => c.default_mode === "bypassPermissions")
-        )
-          set("credentials", "configured");
-      } else if (slug === "codex" && s.codex) {
-        const mode = s.codex.sandbox_mode;
-        if (mode === "read-only" || mode === "workspace-write")
-          set("sandbox", "configured");
-        if (
-          mode === "read-only" ||
-          (mode === "workspace-write" && s.codex.network_access !== "true")
-        )
-          set("network", "configured");
-      } else if (slug === "gemini" && s.gemini?.sandbox != null) {
-        set("sandbox", "configured");
-      }
-      for (const n of names) if (s.docs[n].length) set(n, "documented");
+      applyHarnessLevels(harnessSlug(h), set, s, claudeOn, enforced);
+      applyDocLevels(set, s.docs, names);
       return d;
     };
     const met = (n, level) =>
