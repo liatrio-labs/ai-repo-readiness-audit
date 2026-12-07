@@ -461,22 +461,25 @@ function localImports(file, src, tracked) {
   return out;
 }
 
-function proxyUnaware(tracked, envProxyOn) {
-  if (envProxyOn) return [];
-  const keep = (p) =>
-    !SKIP_RE.test(p) && !isEngineCopy(p) && !NOT_SCRIPT_RE.test(p);
+function keepScriptPath(p) {
+  return !SKIP_RE.test(p) && !isEngineCopy(p) && !NOT_SCRIPT_RE.test(p);
+}
+
+function pkgScripts(pkg) {
+  try {
+    return JSON.parse(readSafe(pkg) ?? "{}")?.scripts ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function lifecycleScriptRunBy(tracked) {
   const runBy = new Map();
   for (const pkg of [...tracked].filter(
-    (p) => base(p) === "package.json" && keep(p),
+    (p) => base(p) === "package.json" && keepScriptPath(p),
   )) {
-    let scripts = {};
-    try {
-      scripts = JSON.parse(readSafe(pkg) ?? "{}")?.scripts ?? {};
-    } catch {
-      /* not JSON */
-    }
     const dir = pkg.includes("/") ? pkg.slice(0, pkg.lastIndexOf("/") + 1) : "";
-    for (const [name, cmd] of Object.entries(scripts)) {
+    for (const [name, cmd] of Object.entries(pkgScripts(pkg))) {
       if (!LIFECYCLE_RE.test(name) || typeof cmd !== "string") continue;
       for (const m of cmd.matchAll(
         /(?:^|[\s"'=])(?:\.\/)?([\w./-]+\.(?:c|m)?[jt]s)\b/g,
@@ -486,30 +489,43 @@ function proxyUnaware(tracked, envProxyOn) {
       }
     }
   }
-  const candidates = [...tracked].filter(
-    (p) =>
-      keep(p) &&
-      (runBy.has(p) ||
-        (NODE_DIR_RE.test(p) &&
-          (NODE_EXT_RE.test(p) ||
-            (!base(p).includes(".") &&
-              /^#!.*\b(node|tsx|ts-node)\b/.test(
-                (readSafe(p) ?? "").split("\n", 1)[0],
-              ))))),
+  return runBy;
+}
+
+function hasNodeShebang(p) {
+  return (
+    !base(p).includes(".") &&
+    /^#!.*\b(node|tsx|ts-node)\b/.test((readSafe(p) ?? "").split("\n", 1)[0])
   );
+}
+
+function isNodeDirScript(p) {
+  return NODE_DIR_RE.test(p) && (NODE_EXT_RE.test(p) || hasNodeShebang(p));
+}
+
+function proxyUnawareCandidates(tracked, runBy) {
+  return [...tracked].filter(
+    (p) => keepScriptPath(p) && (runBy.has(p) || isNodeDirScript(p)),
+  );
+}
+
+function isProxyAware(file, src, tracked) {
+  return [
+    src,
+    ...localImports(file, src, tracked).map((p) => readSafe(p) ?? ""),
+  ].some((t) => PROXY_AWARE_RE.test(t));
+}
+
+function proxyUnaware(tracked, envProxyOn) {
+  if (envProxyOn) return [];
+  const runBy = lifecycleScriptRunBy(tracked);
   const out = [];
-  for (const file of candidates) {
+  for (const file of proxyUnawareCandidates(tracked, runBy)) {
     const src = readSafe(file);
     if (src == null || src.length > LIMITS.bytes) continue;
     const call = firstCall(src);
     if (!call) continue;
-    if (
-      [
-        src,
-        ...localImports(file, src, tracked).map((p) => readSafe(p) ?? ""),
-      ].some((t) => PROXY_AWARE_RE.test(t))
-    )
-      continue;
+    if (isProxyAware(file, src, tracked)) continue;
     out.push({ file, ...call, run_by: runBy.get(file) ?? null });
   }
   return out;
