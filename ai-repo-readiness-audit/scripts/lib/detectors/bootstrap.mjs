@@ -423,47 +423,62 @@ const linesOf = (id, ctx) =>
   ctx.byId.get(id)?.lines ??
   logicalLines(readSafe(id) ?? "").map((l) => ({ file: id, ...l }));
 
-function analyze(lines, ctx, depth = 0, seen = new Set()) {
-  const markers = [];
-  let installs = false;
-  const ecosystems = new Set();
-  const installLines = [];
-  let osBranch = false;
-  const calls = new Set();
-  const guarded = new Set();
-  for (const l of lines) {
-    if (INSTALL_RE.test(l.text)) {
-      installs = true;
-      installLines.push(l);
-    }
-    for (const e of ecosystemsIn(l.text)) ecosystems.add(e);
-    if (OS_BRANCH_RE.test(l.text)) osBranch = true;
-    for (const marker of promptMarkers(l.text, readSafe(l.file) ?? ""))
-      markers.push({ file: l.file, line: l.line, marker });
-    for (const p of scriptsIn(l.text, ctx.tracked)) calls.add(p);
-    for (const t of targetsIn(l.text)) if (ctx.byId.has(t)) calls.add(t);
+function scanAnalyzeLine(l, ctx, state) {
+  if (INSTALL_RE.test(l.text)) {
+    state.installs = true;
+    state.installLines.push(l);
   }
+  for (const e of ecosystemsIn(l.text)) state.ecosystems.add(e);
+  if (OS_BRANCH_RE.test(l.text)) state.osBranch = true;
+  for (const marker of promptMarkers(l.text, readSafe(l.file) ?? ""))
+    state.markers.push({ file: l.file, line: l.line, marker });
+  for (const p of scriptsIn(l.text, ctx.tracked)) state.calls.add(p);
+  for (const t of targetsIn(l.text)) if (ctx.byId.has(t)) state.calls.add(t);
+}
+
+function collectGuardedFiles(lines, guarded) {
   for (const f of new Set(lines.map((l) => l.file)))
     if (GUARD_RE.test(readSafe(f) ?? "")) guarded.add(f);
-  for (const id of calls) {
+}
+
+function mergeAnalyzeResult(state, r) {
+  state.markers.push(...r.markers);
+  state.installs ||= r.installs;
+  for (const e of r.ecosystems) state.ecosystems.add(e);
+  state.installLines.push(...r.installLines);
+  state.osBranch ||= r.osBranch;
+  for (const g of r.guarded) state.guarded.add(g);
+}
+
+function analyzeCallees(state, ctx, depth, seen) {
+  for (const id of state.calls) {
     if (seen.has(id) || depth >= LIMITS.depth) continue;
     seen.add(id);
-    const r = analyze(linesOf(id, ctx), ctx, depth + 1, seen);
-    markers.push(...r.markers);
-    installs ||= r.installs;
-    for (const e of r.ecosystems) ecosystems.add(e);
-    installLines.push(...r.installLines);
-    osBranch ||= r.osBranch;
-    for (const g of r.guarded) guarded.add(g);
+    mergeAnalyzeResult(state, analyze(linesOf(id, ctx), ctx, depth + 1, seen));
   }
+}
+
+function analyze(lines, ctx, depth = 0, seen = new Set()) {
+  const state = {
+    markers: [],
+    installs: false,
+    ecosystems: new Set(),
+    installLines: [],
+    osBranch: false,
+    calls: new Set(),
+    guarded: new Set(),
+  };
+  for (const l of lines) scanAnalyzeLine(l, ctx, state);
+  collectGuardedFiles(lines, state.guarded);
+  analyzeCallees(state, ctx, depth, seen);
   return {
-    markers,
-    installs,
-    ecosystems,
-    installLines,
-    osBranch,
-    calls: [...calls],
-    guarded,
+    markers: state.markers,
+    installs: state.installs,
+    ecosystems: state.ecosystems,
+    installLines: state.installLines,
+    osBranch: state.osBranch,
+    calls: [...state.calls],
+    guarded: state.guarded,
   };
 }
 
