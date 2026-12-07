@@ -384,9 +384,7 @@ function inlineCredentialKeys(lines) {
 
 const MCP_TOOL_RE = /^mcp__(.+?)(?:__.*)?$/;
 
-function parseAgentFile(file, harness) {
-  const fm = readFrontmatter(readSafe(file) ?? "");
-  const tools = fm ? frontmatterList(fm.tools) : [];
+function serversFromTools(tools) {
   const servers = new Map();
   for (const t of tools) {
     const m = t.match(MCP_TOOL_RE);
@@ -401,9 +399,11 @@ function parseAgentFile(file, harness) {
       });
     servers.get(m[1]).tool_entries.push(t);
   }
-  for (const { name, inline, lines } of fm
-    ? frontmatterServers(fm.mcpServers)
-    : []) {
+  return servers;
+}
+
+function mergeMcpServers(servers, entry) {
+  for (const { name, inline, lines } of frontmatterServers(entry)) {
     const creds = inline
       ? { credential_keys: inlineCredentialKeys(lines) }
       : {};
@@ -423,18 +423,33 @@ function parseAgentFile(file, harness) {
         ...creds,
       });
   }
+}
+
+function agentFrontmatterName(fm, file) {
   const fmName = fm && fm.name ? stripQuotes(fm.name.inline) : "";
+  return fmName || file.split("/").pop().replace(/\.md$/i, "");
+}
+
+function agentFrontmatterDescription(fm) {
   const desc =
     fm && fm.description
       ? stripQuotes(fm.description.inline || fm.description.block.join(" "))
           .replace(/\s+/g, " ")
           .trim()
       : "";
+  return desc ? desc.slice(0, 160) : null;
+}
+
+function parseAgentFile(file, harness) {
+  const fm = readFrontmatter(readSafe(file) ?? "");
+  const tools = fm ? frontmatterList(fm.tools) : [];
+  const servers = serversFromTools(tools);
+  if (fm) mergeMcpServers(servers, fm.mcpServers);
   return {
     path: toPosix(file),
     harness,
-    agent_name: fmName || file.split("/").pop().replace(/\.md$/i, ""),
-    description: desc ? desc.slice(0, 160) : null,
+    agent_name: agentFrontmatterName(fm, file),
+    description: agentFrontmatterDescription(fm),
     parse_ok: fm !== null,
     // Without `tools:` a subagent inherits every tool, MCP servers included.
     tools_specified: !!(fm && fm.tools),
