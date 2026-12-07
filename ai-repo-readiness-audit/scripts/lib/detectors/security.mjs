@@ -167,81 +167,121 @@ const checkContexts = (text) =>
   ]
     .map((m) => m[1].trim().replace(/^["']|["']$/g, ""))
     .filter(Boolean);
-function declaredRequiredChecks(text, branch) {
-  const none = { entry: false, checks: null };
-  if (!branch) return none;
-  const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+#.*$/, ""));
-  const unquote = (v) => v.trim().replace(/^["']|["']$/g, "");
-  const list = (v) => v.split(",").map(unquote).filter(Boolean);
-  const indent = (l) => l.match(/^\s*/)[0].length;
+
+const yamlUnquote = (v) => v.trim().replace(/^["']|["']$/g, "");
+const yamlCsvList = (v) => v.split(",").map(yamlUnquote).filter(Boolean);
+const yamlLineIndent = (l) => l.match(/^\s*/)[0].length;
+
+function branchesBlockRange(lines) {
   const top = lines.findIndex((l) => /^branches\s*:\s*$/.test(l));
-  if (top === -1) return none;
+  if (top === -1) return null;
   let stop = top + 1;
   while (
     stop < lines.length &&
-    (!lines[stop].trim() || indent(lines[stop]) > 0 || /^-/.test(lines[stop]))
+    (!lines[stop].trim() ||
+      yamlLineIndent(lines[stop]) > 0 ||
+      /^-/.test(lines[stop]))
   )
     stop++;
+  return { top, stop };
+}
+
+function branchEntryRange(lines, branch, top, stop) {
   const at = lines.findIndex(
     (l, i) =>
       i > top &&
       i < stop &&
-      unquote(l.match(/^\s*-\s*name\s*:\s*(.+)$/)?.[1] ?? "") === branch,
+      yamlUnquote(l.match(/^\s*-\s*name\s*:\s*(.+)$/)?.[1] ?? "") === branch,
   );
-  if (at === -1) return none;
+  if (at === -1) return null;
   let end = at + 1;
   while (
     end < lines.length &&
-    (!lines[end].trim() || indent(lines[end]) > indent(lines[at]))
+    (!lines[end].trim() ||
+      yamlLineIndent(lines[end]) > yamlLineIndent(lines[at]))
   )
     end++;
-  for (let i = at; i < end; i++) {
-    const m = lines[i].match(/required_status_checks\s*:\s*(.*)$/);
-    if (!m) continue;
-    const contexts = [];
-    const rest = m[1].trim();
-    if (rest.startsWith("{")) {
-      contexts.push(
-        ...list(rest.match(/\bcontexts\s*:\s*\[([^\]]*)\]/)?.[1] ?? ""),
-      );
-      contexts.push(
-        ...checkContexts(rest.match(/\bchecks\s*:\s*(\[.*\])/)?.[1] ?? ""),
-      );
-    } else if (!rest) {
-      let key = null;
-      let keyIndent = Infinity;
-      for (
-        let j = i + 1;
-        j < end && (!lines[j].trim() || indent(lines[j]) > indent(lines[i]));
-        j++
-      ) {
-        const kv = lines[j].match(/^\s*(\w+)\s*:\s*(.*)$/);
-        if (kv && indent(lines[j]) <= keyIndent) {
-          [key, keyIndent] = [kv[1], indent(lines[j])];
-          if (key === "contexts")
-            contexts.push(...list(kv[2].match(/^\[(.*)\]/)?.[1] ?? ""));
-          if (key === "checks") contexts.push(...checkContexts(kv[2]));
-          continue;
-        }
-        if (key === "contexts") {
-          const item = lines[j].match(/^\s*-\s*(.+)$/);
-          if (item) contexts.push(unquote(item[1]));
-        } else if (key === "checks") {
-          contexts.push(...checkContexts(lines[j]));
-        }
-      }
+  return { at, end };
+}
+
+function inlineStatusCheckContexts(rest) {
+  return [
+    ...yamlCsvList(rest.match(/\bcontexts\s*:\s*\[([^\]]*)\]/)?.[1] ?? ""),
+    ...checkContexts(rest.match(/\bchecks\s*:\s*(\[.*\])/)?.[1] ?? ""),
+  ];
+}
+
+function appendStatusCheckKey(contexts, key, value) {
+  if (key === "contexts")
+    contexts.push(...yamlCsvList(value.match(/^\[(.*)\]/)?.[1] ?? ""));
+  if (key === "checks") contexts.push(...checkContexts(value));
+}
+
+function appendStatusCheckItem(contexts, key, line) {
+  if (key === "contexts") {
+    const item = line.match(/^\s*-\s*(.+)$/);
+    if (item) contexts.push(yamlUnquote(item[1]));
+  } else if (key === "checks") {
+    contexts.push(...checkContexts(line));
+  }
+}
+
+function blockStatusCheckContexts(lines, start, end) {
+  const contexts = [];
+  let key = null;
+  let keyIndent = Infinity;
+  for (
+    let j = start + 1;
+    j < end &&
+    (!lines[j].trim() ||
+      yamlLineIndent(lines[j]) > yamlLineIndent(lines[start]));
+    j++
+  ) {
+    const kv = lines[j].match(/^\s*(\w+)\s*:\s*(.*)$/);
+    if (kv && yamlLineIndent(lines[j]) <= keyIndent) {
+      [key, keyIndent] = [kv[1], yamlLineIndent(lines[j])];
+      appendStatusCheckKey(contexts, key, kv[2]);
+      continue;
     }
-    return {
-      entry: true,
-      checks: contexts.length
-        ? {
-            line: i + 1,
-            branch,
-            kind: "status-checks",
-            ...compareJobs([...new Set(contexts)], prWorkflowJobs()),
-          }
-        : null,
-    };
+    appendStatusCheckItem(contexts, key, lines[j]);
+  }
+  return contexts;
+}
+
+function parseRequiredStatusContexts(lines, i, end) {
+  const m = lines[i].match(/required_status_checks\s*:\s*(.*)$/);
+  if (!m) return null;
+  const rest = m[1].trim();
+  if (rest.startsWith("{")) return inlineStatusCheckContexts(rest);
+  if (!rest) return blockStatusCheckContexts(lines, i, end);
+  return [];
+}
+
+function requiredChecksResult(contexts, line, branch) {
+  return {
+    entry: true,
+    checks: contexts.length
+      ? {
+          line,
+          branch,
+          kind: "status-checks",
+          ...compareJobs([...new Set(contexts)], prWorkflowJobs()),
+        }
+      : null,
+  };
+}
+
+function declaredRequiredChecks(text, branch) {
+  const none = { entry: false, checks: null };
+  if (!branch) return none;
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+#.*$/, ""));
+  const range = branchesBlockRange(lines);
+  if (!range) return none;
+  const entry = branchEntryRange(lines, branch, range.top, range.stop);
+  if (!entry) return none;
+  for (let i = entry.at; i < entry.end; i++) {
+    const contexts = parseRequiredStatusContexts(lines, i, entry.end);
+    if (contexts) return requiredChecksResult(contexts, i + 1, branch);
   }
   return { entry: true, checks: null };
 }
