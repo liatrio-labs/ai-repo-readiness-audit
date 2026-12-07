@@ -719,20 +719,20 @@ const hostedApp = (slug, label) =>
 const PULLS = 3;
 const SHA = /^[0-9a-f]{40}$/;
 
-function hostedChecks({ host, owner, repo }, branch) {
-  if (![host, owner, repo].every((v) => SAFE_NAME.test(v)))
-    return unverifiable("owner or repo name has unexpected characters");
-  if (!branch || !SAFE_BRANCH.test(branch))
-    return unverifiable("the default branch wasn't read");
-  const api = (path) =>
-    run("gh", [
-      "api",
-      ...(host === "github.com" ? [] : ["--hostname", host]),
-      path,
-    ]);
-  const R = `repos/${owner}/${repo}`;
+function noteHostedApp(found, entry, label, on) {
+  const f = found.get(entry.name) ?? {
+    name: entry.name,
+    kind: entry.kind,
+    checks: new Set(),
+    seen_on: new Set(),
+  };
+  f.checks.add(String(label ?? entry.name).slice(0, 80));
+  f.seen_on.add(on);
+  found.set(entry.name, f);
+}
+
+function hostedPullRefs(api, R, branch, failures) {
   const refs = [{ ref: encodeURIComponent(branch), on: "default branch" }];
-  const failures = [];
   const pulls = api(
     `${R}/pulls?state=all&sort=updated&direction=desc&per_page=${PULLS}`,
   );
@@ -751,52 +751,41 @@ function hostedChecks({ host, owner, repo }, branch) {
         ? "the pull request list is not a list"
         : failReason("gh", pulls),
     );
+  return refs;
+}
 
-  const found = new Map();
-  const note = (entry, label, on) => {
-    const f = found.get(entry.name) ?? {
-      name: entry.name,
-      kind: entry.kind,
-      checks: new Set(),
-      seen_on: new Set(),
-    };
-    f.checks.add(String(label ?? entry.name).slice(0, 80));
-    f.seen_on.add(on);
-    found.set(entry.name, f);
-  };
+function scanHostedRef(api, R, { ref, on }, found, failures) {
   let read = 0;
   let seen = 0;
-  for (const { ref, on } of refs) {
-    const runs = api(`${R}/commits/${ref}/check-runs?per_page=100`);
-    const runList = runs.ok ? json(runs.stdout)?.check_runs : null;
-    if (Array.isArray(runList)) {
-      read++;
-      seen += runList.length;
-      for (const c of runList) {
-        const entry = hostedApp(c?.app?.slug, c?.name);
-        if (entry) note(entry, c.name, on);
-      }
-    } else
-      failures.push(
-        runs.ok
-          ? "the check-runs response has no list"
-          : failReason("gh", runs),
-      );
-    const status = api(`${R}/commits/${ref}/status`);
-    const statuses = status.ok ? json(status.stdout)?.statuses : null;
-    if (Array.isArray(statuses)) {
-      seen += statuses.length;
-      for (const s of statuses) {
-        const entry = hostedApp(null, s?.context);
-        if (entry) note(entry, s.context, on);
-      }
-    } else
-      failures.push(
-        status.ok
-          ? "the status response has no list"
-          : failReason("gh", status),
-      );
-  }
+  const runs = api(`${R}/commits/${ref}/check-runs?per_page=100`);
+  const runList = runs.ok ? json(runs.stdout)?.check_runs : null;
+  if (Array.isArray(runList)) {
+    read++;
+    seen += runList.length;
+    for (const c of runList) {
+      const entry = hostedApp(c?.app?.slug, c?.name);
+      if (entry) noteHostedApp(found, entry, c.name, on);
+    }
+  } else
+    failures.push(
+      runs.ok ? "the check-runs response has no list" : failReason("gh", runs),
+    );
+  const status = api(`${R}/commits/${ref}/status`);
+  const statuses = status.ok ? json(status.stdout)?.statuses : null;
+  if (Array.isArray(statuses)) {
+    seen += statuses.length;
+    for (const s of statuses) {
+      const entry = hostedApp(null, s?.context);
+      if (entry) noteHostedApp(found, entry, s.context, on);
+    }
+  } else
+    failures.push(
+      status.ok ? "the status response has no list" : failReason("gh", status),
+    );
+  return { read, seen };
+}
+
+function hostedChecksAnswer(found, read, seen, failures) {
   if (!read) return unverifiable(failures[0] ?? "no check runs were read");
   const apps = [...found.values()].map((f) => ({
     name: f.name,
@@ -811,6 +800,31 @@ function hostedChecks({ host, owner, repo }, branch) {
     runs_seen: seen,
     ...(failures.length ? { partial: failures[0] } : {}),
   };
+}
+
+function hostedChecks({ host, owner, repo }, branch) {
+  if (![host, owner, repo].every((v) => SAFE_NAME.test(v)))
+    return unverifiable("owner or repo name has unexpected characters");
+  if (!branch || !SAFE_BRANCH.test(branch))
+    return unverifiable("the default branch wasn't read");
+  const api = (path) =>
+    run("gh", [
+      "api",
+      ...(host === "github.com" ? [] : ["--hostname", host]),
+      path,
+    ]);
+  const R = `repos/${owner}/${repo}`;
+  const failures = [];
+  const refs = hostedPullRefs(api, R, branch, failures);
+  const found = new Map();
+  let read = 0;
+  let seen = 0;
+  for (const item of refs) {
+    const part = scanHostedRef(api, R, item, found, failures);
+    read += part.read;
+    seen += part.seen;
+  }
+  return hostedChecksAnswer(found, read, seen, failures);
 }
 
 // GitHub Enterprise Cloud with data residency serves each enterprise from its
