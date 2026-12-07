@@ -933,102 +933,81 @@ const coveredBy = (inner) =>
 const SHELL_WRAPPER_RE =
   /^(?:(?:(?:ba|z|k|da|fi|c|tc)?sh|pwsh|powershell|cmd|env|sudo|xargs|eval)(?:\s|$)|(?:python[\d.]*|node|ruby|perl|php|deno|bun)(?:$|\s+(?:-[ceEpr]\b|--eval\b|eval\b)))/;
 const ALLOW_ALL_RE = /^(?:(?:Bash|Shell|[Ee]xec)(?:\(\s*:?\*?\s*\))?|\*)$/;
-function harnessGuards() {
-  const json = (file) => {
-    if (!isTracked(file)) return null;
-    try {
-      return parseJsonc(readSafe(file) ?? "");
-    } catch {
-      return null;
-    }
-  };
-  const rules = {};
-  const shellAllowed = new Set();
-  const inners = (entries, unwrap) =>
-    (Array.isArray(entries) ? entries : [])
-      .map((r) => (typeof r === "string" ? unwrap(r) : null))
-      .filter(Boolean);
-  const ruleList = (file, entries, unwrap, allow = []) => {
-    const denyAll = (Array.isArray(entries) ? entries : []).some(
-      (r) => typeof r === "string" && ALLOW_ALL_RE.test(r.trim()),
-    );
-    const cmds = denyAll
-      ? DESTRUCTIVE.map(([name]) => name)
-      : [...new Set(inners(entries, unwrap).flatMap(coveredBy))];
-    if (cmds.length) rules[file] = cmds;
-    const allowsAll = (Array.isArray(allow) ? allow : []).some(
-      (r) => typeof r === "string" && ALLOW_ALL_RE.test(r.trim()),
-    );
-    if (
-      allowsAll ||
-      inners(allow, unwrap).some((c) => SHELL_WRAPPER_RE.test(c))
-    )
-      shellAllowed.add(file);
-  };
-  const claudeFiles = [".claude/settings.json", ".claude/settings.local.json"];
-  const bash = (r) =>
-    r
-      .match(/^Bash\((.*)\)$/)?.[1]
-      .replace(/:?\*$/, "")
-      .trim();
-  for (const file of claudeFiles) {
-    const p = json(file)?.permissions;
-    ruleList(file, [...(p?.deny ?? []), ...(p?.ask ?? [])], bash, p?.allow);
+
+function readHarnessJson(file) {
+  if (!isTracked(file)) return null;
+  try {
+    return parseJsonc(readSafe(file) ?? "");
+  } catch {
+    return null;
   }
-  const cursor = json(".cursor/cli.json")?.permissions;
-  ruleList(
-    ".cursor/cli.json",
-    cursor?.deny,
-    (r) =>
-      r
-        .match(/^Shell\((.*)\)$/)?.[1]
-        .replace(/:?\*$/, "")
-        .trim(),
-    cursor?.allow,
+}
+
+function permissionInners(entries, unwrap) {
+  return (Array.isArray(entries) ? entries : [])
+    .map((r) => (typeof r === "string" ? unwrap(r) : null))
+    .filter(Boolean);
+}
+
+function applyPermissionRules(
+  rules,
+  shellAllowed,
+  file,
+  entries,
+  unwrap,
+  allow = [],
+) {
+  const denyAll = (Array.isArray(entries) ? entries : []).some(
+    (r) => typeof r === "string" && ALLOW_ALL_RE.test(r.trim()),
   );
-  const devin = json(".devin/config.json")?.permissions;
-  ruleList(
-    ".devin/config.json",
-    devin?.deny,
-    (r) =>
-      (r.match(/^(?:Bash|Shell|[Ee]xec)\((.*)\)$/)?.[1] ?? r)
-        .replace(/:?\*$/, "")
-        .trim(),
-    devin?.allow,
+  const cmds = denyAll
+    ? DESTRUCTIVE.map(([name]) => name)
+    : [...new Set(permissionInners(entries, unwrap).flatMap(coveredBy))];
+  if (cmds.length) rules[file] = cmds;
+  const allowsAll = (Array.isArray(allow) ? allow : []).some(
+    (r) => typeof r === "string" && ALLOW_ALL_RE.test(r.trim()),
   );
-  const gemini = geminiBlocks(json(".gemini/settings.json"));
-  if (gemini.blocked.length) rules[".gemini/settings.json"] = gemini.blocked;
-  if (gemini.shellAllowed) shellAllowed.add(".gemini/settings.json");
+  if (
+    allowsAll ||
+    permissionInners(allow, unwrap).some((c) => SHELL_WRAPPER_RE.test(c))
+  )
+    shellAllowed.add(file);
+}
+
+function harnessConfigHasKey(file, path) {
+  let v = readHarnessJson(file);
+  for (const k of path) v = v?.[k];
+  return Array.isArray(v)
+    ? v.length > 0
+    : v != null && typeof v === "object"
+      ? Object.keys(v).length > 0
+      : false;
+}
+
+function collectHarnessConfirm(claudeFiles) {
   const confirm = [];
-  const hasKey = (file, path) => {
-    let v = json(file);
-    for (const k of path) v = v?.[k];
-    return Array.isArray(v)
-      ? v.length > 0
-      : v != null && typeof v === "object"
-        ? Object.keys(v).length > 0
-        : false;
-  };
   const claudeHooks = claudeFiles.find((f) =>
-    hasKey(f, ["hooks", "PreToolUse"]),
+    harnessConfigHasKey(f, ["hooks", "PreToolUse"]),
   );
   if (claudeHooks) confirm.push({ harness: "claude-code", file: claudeHooks });
-  if (hasKey(".gemini/settings.json", ["hooks", "BeforeTool"]))
+  if (harnessConfigHasKey(".gemini/settings.json", ["hooks", "BeforeTool"]))
     confirm.push({ harness: "gemini", file: ".gemini/settings.json" });
-  if (hasKey(".cursor/hooks.json", ["hooks", "beforeShellExecution"]))
+  if (
+    harnessConfigHasKey(".cursor/hooks.json", ["hooks", "beforeShellExecution"])
+  )
     confirm.push({ harness: "cursor", file: ".cursor/hooks.json" });
   if (
-    hasKey(".devin/hooks.v1.json", ["PreToolUse"]) ||
-    hasKey(".devin/hooks.v1.json", ["hooks", "PreToolUse"])
+    harnessConfigHasKey(".devin/hooks.v1.json", ["PreToolUse"]) ||
+    harnessConfigHasKey(".devin/hooks.v1.json", ["hooks", "PreToolUse"])
   )
     confirm.push({ harness: "windsurf", file: ".devin/hooks.v1.json" });
   for (const f of trackedFiles().filter((p) =>
     /^\.github\/hooks\/[^/]+\.json$/.test(p),
   )) {
-    const j = json(f);
+    const j = readHarnessJson(f);
     if (
-      hasKey(f, ["hooks", "preToolUse"]) ||
-      hasKey(f, ["preToolUse"]) ||
+      harnessConfigHasKey(f, ["hooks", "preToolUse"]) ||
+      harnessConfigHasKey(f, ["preToolUse"]) ||
       (j && /preToolUse/.test(JSON.stringify(j)))
     ) {
       confirm.push({ harness: "copilot", file: f });
@@ -1043,11 +1022,64 @@ function harnessGuards() {
       break;
     }
   }
-  // The files that allow a shell past their harness's deny rules. Claude Code
-  // merges both settings files, so an allow in one reaches the other's denies.
+  return confirm;
+}
+
+function harnessGuards() {
+  const rules = {};
+  const shellAllowed = new Set();
+  const claudeFiles = [".claude/settings.json", ".claude/settings.local.json"];
+  const bash = (r) =>
+    r
+      .match(/^Bash\((.*)\)$/)?.[1]
+      .replace(/:?\*$/, "")
+      .trim();
+  for (const file of claudeFiles) {
+    const p = readHarnessJson(file)?.permissions;
+    applyPermissionRules(
+      rules,
+      shellAllowed,
+      file,
+      [...(p?.deny ?? []), ...(p?.ask ?? [])],
+      bash,
+      p?.allow,
+    );
+  }
+  const cursor = readHarnessJson(".cursor/cli.json")?.permissions;
+  applyPermissionRules(
+    rules,
+    shellAllowed,
+    ".cursor/cli.json",
+    cursor?.deny,
+    (r) =>
+      r
+        .match(/^Shell\((.*)\)$/)?.[1]
+        .replace(/:?\*$/, "")
+        .trim(),
+    cursor?.allow,
+  );
+  const devin = readHarnessJson(".devin/config.json")?.permissions;
+  applyPermissionRules(
+    rules,
+    shellAllowed,
+    ".devin/config.json",
+    devin?.deny,
+    (r) =>
+      (r.match(/^(?:Bash|Shell|[Ee]xec)\((.*)\)$/)?.[1] ?? r)
+        .replace(/:?\*$/, "")
+        .trim(),
+    devin?.allow,
+  );
+  const gemini = geminiBlocks(readHarnessJson(".gemini/settings.json"));
+  if (gemini.blocked.length) rules[".gemini/settings.json"] = gemini.blocked;
+  if (gemini.shellAllowed) shellAllowed.add(".gemini/settings.json");
   const guarded = (f) =>
     claudeFiles.includes(f) ? claudeFiles.some((c) => rules[c]) : rules[f];
-  return { rules, confirm, shell_allowed: [...shellAllowed].filter(guarded) };
+  return {
+    rules,
+    confirm: collectHarnessConfirm(claudeFiles),
+    shell_allowed: [...shellAllowed].filter(guarded),
+  };
 }
 
 // Gemini blocks a shell command named in tools.exclude (legacy excludeTools),
