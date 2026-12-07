@@ -40,72 +40,103 @@ const isSymlink = (p) => {
   }
 };
 
+function addDocCandidate(out, p) {
+  if (out.size < DOC_LIMIT && !isArmOutput(p) && !isEngineCopy(p) && isFile(p))
+    out.add(p);
+}
+
+function docDepthUnder(p, roots) {
+  const root = roots.configured.find((r) => isUnder(p, r));
+  if (root === p) return 1;
+  if (root !== undefined)
+    return (
+      p.split("/").length - (root === "." ? 0 : root.split("/").length - 1)
+    );
+  if (roots.replace) return /^readme(\.\w+)?$/i.test(p) ? 1 : Infinity;
+  return p.indexOf("/") === -1 || DOC_DIRS.test(p)
+    ? p.split("/").length
+    : Infinity;
+}
+
+function isDevDocName(p, devConfig, paths) {
+  if (devConfig.includes(p)) return true;
+  if (paths.dev_docs?.replace) return false;
+  const name = p.slice(p.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
+  return DEV_NAME_PATTERNS.some((re) => re.test(name));
+}
+
+function inSkillRoot(p, paths) {
+  return (paths.skills?.paths ?? []).some((r) => r !== "." && isUnder(p, r));
+}
+
+function isSkillDoc(p, paths) {
+  return (
+    SKILL_DOC.test(p) || (inSkillRoot(p, paths) && /(^|\/)SKILL\.md$/.test(p))
+  );
+}
+
+function addAgentsNameDocs(out, agentsName, paths) {
+  if (!agentsName) return;
+  addDocCandidate(out, agentsName);
+  const text = readSafe(agentsName) ?? "";
+  for (const ref of [
+    ...extractAgentRefs(text, docRefDirs(paths)),
+    ...extractMdLinks(text),
+  ]) {
+    if (/\.(md|markdown|rst|txt)$/i.test(ref))
+      addDocCandidate(out, resolveRef(ref, agentsName));
+  }
+}
+
+function expandedConfigDocPaths(paths, devOnly) {
+  const devConfig = expandDocPaths(paths.dev_docs?.paths ?? []);
+  return {
+    devConfig,
+    docs: [
+      ...devConfig,
+      ...(devOnly ? [] : expandDocPaths(paths.arch_docs?.paths ?? [])),
+    ],
+  };
+}
+
+function isSkillRelatedDoc(p, paths, devOnly) {
+  return (
+    isSkillDoc(p, paths) ||
+    (!devOnly && (SKILL_REF.test(p) || inSkillRoot(p, paths)))
+  );
+}
+
+function trackedDocAction(p, { out, roots, devConfig, paths, devOnly }) {
+  if (out.size >= DOC_LIMIT) return "break";
+  if (!/\.(md|markdown|rst)$/i.test(p)) return "skip";
+  if (isSkillRelatedDoc(p, paths, devOnly)) return "add";
+  if (docDepthUnder(p, roots) > 4) return "skip";
+  if (!devOnly || isDevDocName(p, devConfig, paths)) return "add";
+  return "skip";
+}
+
 export function agentDocFiles(
   agentsName,
   { devOnly = false, paths = {} } = {},
 ) {
   const out = new Set();
-  const add = (p) => {
-    if (
-      out.size < DOC_LIMIT &&
-      !isArmOutput(p) &&
-      !isEngineCopy(p) &&
-      isFile(p)
-    )
-      out.add(p);
-  };
-  if (agentsName) {
-    add(agentsName);
-    const text = readSafe(agentsName) ?? "";
-    for (const ref of [
-      ...extractAgentRefs(text, docRefDirs(paths)),
-      ...extractMdLinks(text),
-    ]) {
-      if (/\.(md|markdown|rst|txt)$/i.test(ref))
-        add(resolveRef(ref, agentsName));
-    }
-  }
-  for (const p of INSTRUCTION_FILES) if (!isSymlink(p)) add(p);
-  const devConfig = expandDocPaths(paths.dev_docs?.paths ?? []);
-  for (const p of [
-    ...devConfig,
-    ...(devOnly ? [] : expandDocPaths(paths.arch_docs?.paths ?? [])),
-  ])
-    add(p);
+  addAgentsNameDocs(out, agentsName, paths);
+  for (const p of INSTRUCTION_FILES) if (!isSymlink(p)) addDocCandidate(out, p);
+  const { devConfig, docs } = expandedConfigDocPaths(paths, devOnly);
+  for (const p of docs) addDocCandidate(out, p);
   const roots = docRoots(paths);
-  const depthUnder = (p) => {
-    const root = roots.configured.find((r) => isUnder(p, r));
-    if (root === p) return 1;
-    if (root !== undefined)
-      return (
-        p.split("/").length - (root === "." ? 0 : root.split("/").length - 1)
-      );
-    if (roots.replace) return /^readme(\.\w+)?$/i.test(p) ? 1 : Infinity;
-    return p.indexOf("/") === -1 || DOC_DIRS.test(p)
-      ? p.split("/").length
-      : Infinity;
-  };
-  const devName = (p) => {
-    if (devConfig.includes(p)) return true;
-    if (paths.dev_docs?.replace) return false;
-    const name = p.slice(p.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
-    return DEV_NAME_PATTERNS.some((re) => re.test(name));
-  };
-  const inSkillRoot = (p) =>
-    (paths.skills?.paths ?? []).some((r) => r !== "." && isUnder(p, r));
-  const skillDoc = (p) =>
-    SKILL_DOC.test(p) || (inSkillRoot(p) && /(^|\/)SKILL\.md$/.test(p));
   for (const p of trackedFiles()) {
-    if (out.size >= DOC_LIMIT) break;
-    if (!/\.(md|markdown|rst)$/i.test(p)) continue;
-    if (skillDoc(p) || (!devOnly && (SKILL_REF.test(p) || inSkillRoot(p)))) {
-      add(p);
-      continue;
-    }
-    if (depthUnder(p) > 4) continue;
-    if (!devOnly || devName(p)) add(p);
+    const action = trackedDocAction(p, {
+      out,
+      roots,
+      devConfig,
+      paths,
+      devOnly,
+    });
+    if (action === "break") break;
+    if (action === "add") addDocCandidate(out, p);
   }
-  if (!devOnly) for (const p of ENV_TEMPLATES) add(p);
+  if (!devOnly) for (const p of ENV_TEMPLATES) addDocCandidate(out, p);
   return [...out];
 }
 
