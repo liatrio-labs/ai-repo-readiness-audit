@@ -354,47 +354,73 @@ function positionals(tokens) {
   return out;
 }
 
+const TASK_FILE_FLAGS =
+  /^(-C|-f|--directory|--file|--makefile|--justfile|--taskfile|--dir)$/;
+
+function npmRequiredTargets(args) {
+  if (/^run(-script)?$/.test(args[0])) return args[1] ? [["npm", args[1]]] : [];
+  return /^(test|t|start|stop|restart)$/.test(args[0])
+    ? [["npm", args[0] === "t" ? "test" : args[0]]]
+    : [];
+}
+
+function packageManagerRequiredTargets(word, args) {
+  const name = args[0] === "run" ? args[1] : args[0];
+  return name &&
+    !NPM_BUILTINS.has(name) &&
+    !(word === "bun" && /[./]/.test(name))
+    ? [["npm", name]]
+    : [];
+}
+
+function taskRunnerRequiredTargets(word, args, rest) {
+  if (rest.some((t) => TASK_FILE_FLAGS.test(t))) return [];
+  return args.length ? args.map((t) => [word, t]) : [[word, null]];
+}
+
+function miseRequiredTargets(args) {
+  return /^(run|r)$/.test(args[0]) && args[1] ? [["mise", args[1]]] : [];
+}
+
+function poeRequiredTargets(args) {
+  return args[0] ? [["poe", args[0]]] : [];
+}
+
+function denoRequiredTargets(args) {
+  return args[0] === "task" && args[1] ? [["deno", args[1]]] : [];
+}
+
+function composerRequiredTargets(args) {
+  return /^(run|run-script)$/.test(args[0]) && args[1]
+    ? [["composer", args[1]]]
+    : [];
+}
+
+function toxRequiredTargets(rest) {
+  const env = rest.join(" ").match(/(?:^|\s)-e[ \t=]*([\w,.-]+)/);
+  return env ? env[1].split(",").map((e) => ["tox", e]) : [];
+}
+
+const REQUIRED_TARGET_BY_WORD = {
+  npm: (args) => npmRequiredTargets(args),
+  yarn: (args, _rest, word) => packageManagerRequiredTargets(word, args),
+  pnpm: (args, _rest, word) => packageManagerRequiredTargets(word, args),
+  bun: (args, _rest, word) => packageManagerRequiredTargets(word, args),
+  make: (args, rest, word) => taskRunnerRequiredTargets(word, args, rest),
+  just: (args, rest, word) => taskRunnerRequiredTargets(word, args, rest),
+  task: (args, rest, word) => taskRunnerRequiredTargets(word, args, rest),
+  mise: (args) => miseRequiredTargets(args),
+  poe: (args) => poeRequiredTargets(args),
+  deno: (args) => denoRequiredTargets(args),
+  composer: (args) => composerRequiredTargets(args),
+  tox: (_args, rest) => toxRequiredTargets(rest),
+};
+
 export function requiredTargets(cmd) {
   const [word, ...rest] = cmd.split(/\s+/);
   const args = positionals(rest);
-  if (word === "npm") {
-    if (/^run(-script)?$/.test(args[0]))
-      return args[1] ? [["npm", args[1]]] : [];
-    return /^(test|t|start|stop|restart)$/.test(args[0])
-      ? [["npm", args[0] === "t" ? "test" : args[0]]]
-      : [];
-  }
-  if (/^(yarn|pnpm|bun)$/.test(word)) {
-    const name = args[0] === "run" ? args[1] : args[0];
-    return name &&
-      !NPM_BUILTINS.has(name) &&
-      !(word === "bun" && /[./]/.test(name))
-      ? [["npm", name]]
-      : [];
-  }
-  if (/^(make|just|task)$/.test(word)) {
-    if (
-      rest.some((t) =>
-        /^(-C|-f|--directory|--file|--makefile|--justfile|--taskfile|--dir)$/.test(
-          t,
-        ),
-      )
-    )
-      return [];
-    return args.length ? args.map((t) => [word, t]) : [[word, null]];
-  }
-  if (word === "mise" && /^(run|r)$/.test(args[0]) && args[1])
-    return [["mise", args[1]]];
-  if (word === "poe" && args[0]) return [["poe", args[0]]];
-  if (word === "deno" && args[0] === "task" && args[1])
-    return [["deno", args[1]]];
-  if (word === "composer" && /^(run|run-script)$/.test(args[0]) && args[1])
-    return [["composer", args[1]]];
-  if (word === "tox") {
-    const env = rest.join(" ").match(/(?:^|\s)-e[ \t=]*([\w,.-]+)/);
-    return env ? env[1].split(",").map((e) => ["tox", e]) : [];
-  }
-  return [];
+  const handler = REQUIRED_TARGET_BY_WORD[word];
+  return handler ? handler(args, rest, word) : [];
 }
 
 export const PROMPT_RE = /^\s*(?:\([\w.-]+\)\s+)?(?:[\w@.:~/-]+\s*)?\$\s+/;
