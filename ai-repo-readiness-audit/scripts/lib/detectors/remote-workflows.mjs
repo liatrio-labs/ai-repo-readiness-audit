@@ -115,65 +115,35 @@ function fromDir(root, r) {
   };
 }
 
-function fromHost(host, r) {
-  const args = [
+function unreachable(reason) {
+  return { ok: false, status: "unreachable", reason };
+}
+
+function ghContentsArgs(host, r) {
+  return [
     "api",
     ...(host === "github.com" ? [] : ["--hostname", host]),
     `repos/${r.owner}/${r.repo}/contents/${r.path}?ref=${encodeURIComponent(r.ref)}`,
   ];
-  let stdout;
-  try {
-    stdout = execFileSync("gh", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: TIMEOUT_MS,
-      maxBuffer: 4 * REMOTE_LIMITS.bytes,
-    });
-  } catch (err) {
-    if (err.code === "ENOENT")
-      return {
-        ok: false,
-        status: "unreachable",
-        reason: "gh is not installed",
-      };
-    if (err.code === "ETIMEDOUT" || err.signal === "SIGTERM")
-      return {
-        ok: false,
-        status: "unreachable",
-        reason: `gh timed out after ${TIMEOUT_MS / 1000}s`,
-      };
-    if (err.code === "ENOBUFS") return tooBig;
-    const stderr = String(err.stderr ?? "");
-    const http = (stderr.match(/HTTP (\d{3})/) ?? [])[1];
-    const why =
-      http === "404"
-        ? "HTTP 404: not found, or this identity can't read it"
-        : firstLine(stderr) || "gh failed";
-    return { ok: false, status: "unreachable", reason: why };
-  }
-  let body;
-  try {
-    body = JSON.parse(stdout);
-  } catch {
-    return {
-      ok: false,
-      status: "unreachable",
-      reason: "gh output is not JSON",
-    };
-  }
-  if (body?.type !== "file")
-    return {
-      ok: false,
-      status: "unreachable",
-      reason: "the path is not a file",
-    };
+}
+
+function fromHostExecError(err) {
+  if (err.code === "ENOENT") return unreachable("gh is not installed");
+  if (err.code === "ETIMEDOUT" || err.signal === "SIGTERM")
+    return unreachable(`gh timed out after ${TIMEOUT_MS / 1000}s`);
+  if (err.code === "ENOBUFS") return tooBig;
+  const stderr = String(err.stderr ?? "");
+  const http = (stderr.match(/HTTP (\d{3})/) ?? [])[1];
+  if (http === "404")
+    return unreachable("HTTP 404: not found, or this identity can't read it");
+  return unreachable(firstLine(stderr) || "gh failed");
+}
+
+function contentsFromBody(body) {
+  if (body?.type !== "file") return unreachable("the path is not a file");
   if ((body.size ?? 0) > REMOTE_LIMITS.bytes) return tooBig;
   if (body.encoding !== "base64" || typeof body.content !== "string")
-    return {
-      ok: false,
-      status: "unreachable",
-      reason: "the response has no file content",
-    };
+    return unreachable("the response has no file content");
   return {
     ok: true,
     source: "online",
@@ -181,6 +151,27 @@ function fromHost(host, r) {
       .toString("utf8")
       .replace(/^\uFEFF/, ""),
   };
+}
+
+function fromHost(host, r) {
+  let stdout;
+  try {
+    stdout = execFileSync("gh", ghContentsArgs(host, r), {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: TIMEOUT_MS,
+      maxBuffer: 4 * REMOTE_LIMITS.bytes,
+    });
+  } catch (err) {
+    return fromHostExecError(err);
+  }
+  let body;
+  try {
+    body = JSON.parse(stdout);
+  } catch {
+    return unreachable("gh output is not JSON");
+  }
+  return contentsFromBody(body);
 }
 
 export function remoteWorkflowReader({
