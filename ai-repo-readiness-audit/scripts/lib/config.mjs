@@ -660,6 +660,57 @@ function memberSpan(src, open, key) {
   return { start, end };
 }
 
+function topObjectOpen(text) {
+  return skipBlank(text, text.charCodeAt(0) === 0xfeff ? 1 : 0);
+}
+
+function memberIndent(text, inner) {
+  const first = Object.values(inner)[0];
+  const lead = first
+    ? text.slice(text.lastIndexOf("\n", first.keyStart) + 1, first.keyStart)
+    : "";
+  return first && /^\s*$/.test(lead) ? lead : "    ";
+}
+
+function removeSkipFromText(text, top, raw, checkId) {
+  if (!top.skips || !isObject(raw.skips) || !(checkId in raw.skips))
+    return null;
+  const span = memberSpan(text, top.skips.valueStart, checkId);
+  if (!span) return null;
+  return text.slice(0, span.start) + text.slice(span.end);
+}
+
+function upsertSkipInText(text, open, top, checkId, entry) {
+  if (!top.skips) {
+    return (
+      text.slice(0, open + 1) +
+      `\n  "skips": {\n    ${JSON.stringify(checkId)}: ${entry}\n  },` +
+      text.slice(open + 1)
+    );
+  }
+  const inner = objectMembers(text, top.skips.valueStart);
+  if (inner[checkId]) {
+    return (
+      text.slice(0, inner[checkId].valueStart) +
+      entry +
+      text.slice(inner[checkId].valueEnd)
+    );
+  }
+  const indent = memberIndent(text, inner);
+  return (
+    text.slice(0, top.skips.valueStart + 1) +
+    `\n${indent}${JSON.stringify(checkId)}: ${entry},` +
+    text.slice(top.skips.valueStart + 1)
+  );
+}
+
+function expectedSkipsAfter(raw, checkId, reason) {
+  const expectedSkips = { ...(isObject(raw.skips) ? raw.skips : {}) };
+  if (reason == null) delete expectedSkips[checkId];
+  else expectedSkips[checkId] = { reason: String(reason).trim() };
+  return expectedSkips;
+}
+
 // Set or clear one skip in config text while keeping comments. `reason` null
 // removes the entry. Returns { text, changed }.
 export function fillSkip(text, id, reason) {
@@ -673,53 +724,26 @@ export function fillSkip(text, id, reason) {
   if (raw.skips != null && !isObject(raw.skips))
     throw new ConfigError("skips must be an object");
 
-  const open = skipBlank(text, text.charCodeAt(0) === 0xfeff ? 1 : 0);
+  const open = topObjectOpen(text);
   const top = objectMembers(text, open);
   let out;
 
   if (reason == null) {
-    if (!top.skips || !isObject(raw.skips) || !(checkId in raw.skips))
-      return { text, changed: false };
-    const span = memberSpan(text, top.skips.valueStart, checkId);
-    if (!span) return { text, changed: false };
-    out = text.slice(0, span.start) + text.slice(span.end);
+    out = removeSkipFromText(text, top, raw, checkId);
+    if (out == null) return { text, changed: false };
   } else {
     const trimmed = String(reason).trim();
     if (!trimmed) throw new ConfigError("A reason is required");
-    const entry = JSON.stringify({ reason: trimmed });
-    if (!top.skips) {
-      out =
-        text.slice(0, open + 1) +
-        `\n  "skips": {\n    ${JSON.stringify(checkId)}: ${entry}\n  },` +
-        text.slice(open + 1);
-    } else {
-      const inner = objectMembers(text, top.skips.valueStart);
-      if (inner[checkId]) {
-        out =
-          text.slice(0, inner[checkId].valueStart) +
-          entry +
-          text.slice(inner[checkId].valueEnd);
-      } else {
-        const first = Object.values(inner)[0];
-        const lead = first
-          ? text.slice(
-              text.lastIndexOf("\n", first.keyStart) + 1,
-              first.keyStart,
-            )
-          : "";
-        const indent = first && /^\s*$/.test(lead) ? lead : "    ";
-        out =
-          text.slice(0, top.skips.valueStart + 1) +
-          `\n${indent}${JSON.stringify(checkId)}: ${entry},` +
-          text.slice(top.skips.valueStart + 1);
-      }
-    }
+    out = upsertSkipInText(
+      text,
+      open,
+      top,
+      checkId,
+      JSON.stringify({ reason: trimmed }),
+    );
   }
 
-  const expectedSkips = { ...(isObject(raw.skips) ? raw.skips : {}) };
-  if (reason == null) delete expectedSkips[checkId];
-  else expectedSkips[checkId] = { reason: String(reason).trim() };
-  const expected = { ...raw, skips: expectedSkips };
+  const expected = { ...raw, skips: expectedSkipsAfter(raw, checkId, reason) };
   if (canon(parseJsonc(out)) !== canon(expected))
     throw new Error("could not write the skip into the config text");
   return { text: out, changed: true };
