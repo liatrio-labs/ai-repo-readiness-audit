@@ -184,6 +184,119 @@ export const needText = (n) =>
     ? `a running service (CI provides ${n.text}, ${n.where})`
     : `${n.kind === "login" && LINK_RE.test(n.text) ? "a linked account" : NEED_TEXT[n.kind]} (\`${n.text}\` in the ${n.source === "docs" ? "docs" : "recipe"}, ${n.where})`;
 
+function blockingNeeds(c) {
+  return c.needs.filter((n) => !(c.scoped && n.source === "ci"));
+}
+
+function findCleanHeadlessCommand(commands, setup, env) {
+  return commands.find(
+    (c) => !blockingNeeds(c).length && (c.scoped || (!setup && !env)),
+  );
+}
+
+function headlessPassWhy(setup, env, clean) {
+  const ci = clean.needs.find((n) => n.source === "ci");
+  if (setup)
+    return `it leaves out the suites that use ${setup.text} (${setup.where})`;
+  if (ci)
+    return `it leaves out the suites that use CI's ${ci.text} (${ci.where})`;
+  if (env)
+    return `it leaves out the suites that read ${env.text} (${env.where})`;
+  return "the test setup starts no containers";
+}
+
+function headlessPassWhat(clean, cleanBuild) {
+  if (cleanBuild)
+    return `${at(clean)} and ${at(cleanBuild)} need no Docker, service or login in their recipes or the steps before them`;
+  return `${at(clean)} needs no Docker, service or login in its recipe or the steps before it`;
+}
+
+function headlessPassVerdict(clean, cleanBuild, setup, env) {
+  return verdict(
+    "Pass",
+    `${headlessPassWhat(clean, cleanBuild)}; ${headlessPassWhy(setup, env, clean)}.`,
+  );
+}
+
+function commandNeedLine(c, setup, env) {
+  const reasons = blockingNeeds(c).map(needText);
+  if (!c.scoped && setup)
+    reasons.push(`Docker (${setup.text} in the tests, ${setup.where})`);
+  if (!reasons.length && env)
+    reasons.push(`a running service (tests read ${env.text}, ${env.where})`);
+  return `${at(c)} needs ${list(reasons, 2)}`;
+}
+
+function moreDocumentedNote(total, shown, kind) {
+  return total > shown
+    ? `; +${total - shown} more documented ${kind} commands`
+    : "";
+}
+
+function uncleanTestsEvidence(h, setup, env, buildOk, opt) {
+  const n = buildOk ? 3 : 1;
+  const shown = h.commands
+    .slice(0, n)
+    .map((c) => commandNeedLine(c, setup, env))
+    .join("; ");
+  const optNote = opt
+    ? ` Undocumented \`${opt.command}\` (${opt.where}) needs none.`
+    : "";
+  return `Tests: ${shown}${moreDocumentedNote(h.commands.length, n, "test")}.${optNote}`;
+}
+
+function uncleanTestsFix(opt) {
+  return opt
+    ? `Name \`${opt.command}\`, which runs the tests without Docker or a login, in AGENTS.md as the test command for agents.`
+    : "Give agents a test target that runs without Docker, a running service or a login (unit suites, or in-process fakes), and name it in AGENTS.md.";
+}
+
+function uncleanBuildEvidence(builds, clean) {
+  const n = clean ? 3 : 1;
+  const shown = builds
+    .slice(0, n)
+    .map((b) => `${at(b)} needs ${list(b.needs.map(needText), 2)}`)
+    .join("; ");
+  return `Build: ${shown}${moreDocumentedNote(builds.length, n, "build")}.`;
+}
+
+function recipeCertain(cmds) {
+  return cmds.every((x) => x.needs.some((n) => n.source === "recipe"));
+}
+
+function headlessPartialConfidence(v, clean, buildOk, commands, builds) {
+  return (!clean && recipeCertain(commands)) ||
+    (!buildOk && recipeCertain(builds))
+    ? v
+    : { ...v, confidence: "candidate" };
+}
+
+function headlessPartialVerdict(h, state) {
+  const { clean, builds, cleanBuild, buildOk, setup, env } = state;
+  const opt = h.opt_outs[0];
+  const fix = [];
+  let tests = clean ? `Tests: ${at(clean)} needs none.` : "";
+  if (!clean) {
+    tests = uncleanTestsEvidence(h, setup, env, buildOk, opt);
+    fix.push(uncleanTestsFix(opt));
+  }
+  let build = cleanBuild ? `Build: ${at(cleanBuild)} needs none.` : "";
+  if (!buildOk) {
+    build = uncleanBuildEvidence(builds, clean);
+    fix.push(
+      "Give agents a build command that runs without Docker, a running service or a login (keep image builds and publishing behind their own targets), and name it in AGENTS.md.",
+    );
+  }
+  const both =
+    "Give agents a build command and a test target that run without Docker, a running service or a login, and name them in AGENTS.md.";
+  const v = verdict(
+    "Partial",
+    (clean ? [build, tests] : [tests, build]).filter(Boolean).join(" "),
+    fix.length > 1 ? both : fix[0],
+  );
+  return headlessPartialConfidence(v, clean, buildOk, h.commands, builds);
+}
+
 export function headlessScore(app) {
   const t = app.tests;
   const h = app.headless;
@@ -201,83 +314,20 @@ export function headlessScore(app) {
   }
   const setup = h.setup[0];
   const env = setup ? null : h.env_services?.[0];
-  const blocking = (c) =>
-    c.needs.filter((n) => !(c.scoped && n.source === "ci"));
-  const clean = h.commands.find(
-    (c) => !blocking(c).length && (c.scoped || (!setup && !env)),
-  );
+  const clean = findCleanHeadlessCommand(h.commands, setup, env);
   const builds = h.builds ?? [];
   const cleanBuild = builds.find((b) => !b.needs.length);
   const buildOk = !builds.length || Boolean(cleanBuild);
-  if (clean && buildOk) {
-    const ci = clean.needs.find((n) => n.source === "ci");
-    const why = setup
-      ? `it leaves out the suites that use ${setup.text} (${setup.where})`
-      : ci
-        ? `it leaves out the suites that use CI's ${ci.text} (${ci.where})`
-        : env
-          ? `it leaves out the suites that read ${env.text} (${env.where})`
-          : "the test setup starts no containers";
-    const what = cleanBuild
-      ? `${at(clean)} and ${at(cleanBuild)} need no Docker, service or login in their recipes or the steps before them`
-      : `${at(clean)} needs no Docker, service or login in its recipe or the steps before it`;
-    return verdict("Pass", `${what}; ${why}.`);
-  }
-  const opt = h.opt_outs[0];
-  const fix = [];
-  let tests = clean ? `Tests: ${at(clean)} needs none.` : "";
-  if (!clean) {
-    const needs = (c) => {
-      const reasons = blocking(c).map(needText);
-      if (!c.scoped && setup)
-        reasons.push(`Docker (${setup.text} in the tests, ${setup.where})`);
-      if (!reasons.length && env)
-        reasons.push(
-          `a running service (tests read ${env.text}, ${env.where})`,
-        );
-      return `${at(c)} needs ${list(reasons, 2)}`;
-    };
-    const n = buildOk ? 3 : 1;
-    const shown = h.commands.slice(0, n).map(needs).join("; ");
-    const more =
-      h.commands.length > n
-        ? `; +${h.commands.length - n} more documented test commands`
-        : "";
-    tests = `Tests: ${shown}${more}.${opt ? ` Undocumented \`${opt.command}\` (${opt.where}) needs none.` : ""}`;
-    fix.push(
-      opt
-        ? `Name \`${opt.command}\`, which runs the tests without Docker or a login, in AGENTS.md as the test command for agents.`
-        : "Give agents a test target that runs without Docker, a running service or a login (unit suites, or in-process fakes), and name it in AGENTS.md.",
-    );
-  }
-  let build = cleanBuild ? `Build: ${at(cleanBuild)} needs none.` : "";
-  if (!buildOk) {
-    const n = clean ? 3 : 1;
-    const shown = builds
-      .slice(0, n)
-      .map((b) => `${at(b)} needs ${list(b.needs.map(needText), 2)}`)
-      .join("; ");
-    const more =
-      builds.length > n
-        ? `; +${builds.length - n} more documented build commands`
-        : "";
-    build = `Build: ${shown}${more}.`;
-    fix.push(
-      "Give agents a build command that runs without Docker, a running service or a login (keep image builds and publishing behind their own targets), and name it in AGENTS.md.",
-    );
-  }
-  const both =
-    "Give agents a build command and a test target that run without Docker, a running service or a login, and name them in AGENTS.md.";
-  const v = verdict(
-    "Partial",
-    (clean ? [build, tests] : [tests, build]).filter(Boolean).join(" "),
-    fix.length > 1 ? both : fix[0],
-  );
-  const certain = (cmds) =>
-    cmds.every((x) => x.needs.some((n) => n.source === "recipe"));
-  return (!clean && certain(h.commands)) || (!buildOk && certain(builds))
-    ? v
-    : { ...v, confidence: "candidate" };
+  if (clean && buildOk)
+    return headlessPassVerdict(clean, cleanBuild, setup, env);
+  return headlessPartialVerdict(h, {
+    clean,
+    builds,
+    cleanBuild,
+    buildOk,
+    setup,
+    env,
+  });
 }
 
 export const suiteText = (s) =>
