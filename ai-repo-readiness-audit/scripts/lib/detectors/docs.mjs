@@ -64,93 +64,103 @@ export function docRoots(paths = {}) {
   };
 }
 
-export function buildDocumentationSet(
-  agentsActualName,
-  specs,
-  skillPackages,
-  paths = {},
-) {
+function resolveReadmeDocLinks() {
   const readmeName = findByRegex(".", /^readme(\.[a-z]+)?$/i);
   const readmeLinks = readmeName
     ? extractMdLinks(readSafe(readmeName) ?? "").map((l) =>
         resolveRef(l, readmeName),
       )
     : [];
-  const agentsRefs = agentsActualName
+  return { readmeName, readmeLinks };
+}
+
+function resolveAgentsDocRefs(agentsActualName, paths) {
+  return agentsActualName
     ? extractAgentRefs(readSafe(agentsActualName) ?? "", docRefDirs(paths)).map(
         (l) => resolveRef(l, agentsActualName),
       )
     : [];
+}
 
-  const roots = docRoots(paths);
+function scanBuiltInDocRoots(builtIn) {
   const scanned = [];
-  for (const d of roots.builtIn) {
+  for (const d of builtIn) {
     scanned.push(...walk(d, DOC_WALK_DEPTH).filter((f) => DOC_EXT_RE.test(f)));
   }
-  const fromConfig = (key) => expandDocPaths(entryPaths(paths[key]));
+  return scanned;
+}
 
-  let topLevel = [];
-  if (!roots.replace) {
-    try {
-      topLevel = listDir(".")
-        .filter((n) => DOC_EXT_RE.test(n))
-        .filter((n) => !/^readme(\.[a-z]+)?$/i.test(n))
-        .filter(
-          (n) =>
-            n.toLowerCase() !== "agents.md" && n.toLowerCase() !== "claude.md",
-        );
-    } catch {
-      /* ignore */
-    }
+function listTopLevelDocs(replace) {
+  if (replace) return [];
+  try {
+    return listDir(".")
+      .filter((n) => DOC_EXT_RE.test(n))
+      .filter((n) => !/^readme(\.[a-z]+)?$/i.test(n))
+      .filter(
+        (n) =>
+          n.toLowerCase() !== "agents.md" && n.toLowerCase() !== "claude.md",
+      );
+  } catch {
+    return [];
   }
+}
 
-  const specPrefix = specs.detected ? specs.root + "/" : null;
-  const isSpecArtifact = (p) => specPrefix !== null && p.startsWith(specPrefix);
+function isDocSetExcluded(p) {
+  const lower = p.toLowerCase();
+  if (lower === "agents.md" || lower === "claude.md") return true;
+  if (/^readme(\.[a-z]+)?$/i.test(p)) return true;
+  if (isArmOutput(p) || isEngineCopy(p)) return true;
+  return false;
+}
 
-  const skillPrefixes = (skillPackages ?? []).map((s) => s.path + "/");
-  const isSkillPackageFile = (p) =>
-    skillPrefixes.some((pre) => p.startsWith(pre));
+function noteDocSetPath(
+  path,
+  source,
+  merged,
+  counters,
+  isSpecArtifact,
+  isSkillPackageFile,
+) {
+  if (!isFile(path)) return;
+  if (isDocSetExcluded(path)) return;
+  if (GENERATED_DOC_RE.test(path)) {
+    counters.excludedGenerated.add(path);
+    return;
+  }
+  if (isSpecArtifact(path)) {
+    counters.specExcludedCount++;
+    return;
+  }
+  if (isSkillPackageFile(path)) {
+    counters.skillExcludedCount++;
+    return;
+  }
+  const prev = merged.get(path) || { path, sources: new Set() };
+  prev.sources.add(source);
+  merged.set(path, prev);
+}
 
-  const isExcluded = (p) => {
-    const lower = p.toLowerCase();
-    if (lower === "agents.md" || lower === "claude.md") return true;
-    if (/^readme(\.[a-z]+)?$/i.test(p)) return true;
-    if (isArmOutput(p) || isEngineCopy(p)) return true;
-    return false;
-  };
-
-  let specExcludedCount = 0;
-  let skillExcludedCount = 0;
-  const excludedGenerated = new Set();
-  const merged = new Map();
-  const note = (path, source) => {
-    if (!isFile(path)) return;
-    if (isExcluded(path)) return;
-    if (GENERATED_DOC_RE.test(path)) {
-      excludedGenerated.add(path);
-      return;
-    }
-    if (isSpecArtifact(path)) {
-      specExcludedCount++;
-      return;
-    }
-    if (isSkillPackageFile(path)) {
-      skillExcludedCount++;
-      return;
-    }
-    const prev = merged.get(path) || { path, sources: new Set() };
-    prev.sources.add(source);
-    merged.set(path, prev);
-  };
+function collectDocSetSources(
+  readmeLinks,
+  agentsRefs,
+  scanned,
+  paths,
+  topLevel,
+  note,
+) {
   for (const p of readmeLinks) note(p, "README link");
   for (const p of agentsRefs) note(p, "AGENTS.md ref");
   for (const p of scanned) note(p, "common location");
   for (const key of ["docs", "arch_docs", "dev_docs", "adr"]) {
-    for (const p of fromConfig(key)) note(p, `config (paths.${key})`);
+    for (const p of expandDocPaths(entryPaths(paths[key]))) {
+      note(p, `config (paths.${key})`);
+    }
   }
   for (const p of topLevel) note(p, "repo root");
+}
 
-  const files = [...merged.values()].map(({ path, sources }) => {
+function enrichDocSetFiles(merged) {
+  return [...merged.values()].map(({ path, sources }) => {
     const content = readSafe(path) ?? "";
     const lc = lineCount(path);
     return {
@@ -163,13 +173,49 @@ export function buildDocumentationSet(
       placeholder_hits: findPlaceholders(content),
     };
   });
+}
+
+export function buildDocumentationSet(
+  agentsActualName,
+  specs,
+  skillPackages,
+  paths = {},
+) {
+  const { readmeName, readmeLinks } = resolveReadmeDocLinks();
+  const agentsRefs = resolveAgentsDocRefs(agentsActualName, paths);
+  const roots = docRoots(paths);
+  const scanned = scanBuiltInDocRoots(roots.builtIn);
+  const topLevel = listTopLevelDocs(roots.replace);
+
+  const specPrefix = specs.detected ? specs.root + "/" : null;
+  const isSpecArtifact = (p) => specPrefix !== null && p.startsWith(specPrefix);
+  const skillPrefixes = (skillPackages ?? []).map((s) => s.path + "/");
+  const isSkillPackageFile = (p) =>
+    skillPrefixes.some((pre) => p.startsWith(pre));
+
+  const counters = {
+    specExcludedCount: 0,
+    skillExcludedCount: 0,
+    excludedGenerated: new Set(),
+  };
+  const merged = new Map();
+  const note = (path, source) =>
+    noteDocSetPath(
+      path,
+      source,
+      merged,
+      counters,
+      isSpecArtifact,
+      isSkillPackageFile,
+    );
+  collectDocSetSources(readmeLinks, agentsRefs, scanned, paths, topLevel, note);
 
   return {
-    files,
-    spec_excluded_count: specExcludedCount,
-    skill_excluded_count: skillExcludedCount,
-    excluded_generated: [...excludedGenerated].sort().slice(0, 50),
-    excluded_generated_count: excludedGenerated.size,
+    files: enrichDocSetFiles(merged),
+    spec_excluded_count: counters.specExcludedCount,
+    skill_excluded_count: counters.skillExcludedCount,
+    excluded_generated: [...counters.excludedGenerated].sort().slice(0, 50),
+    excluded_generated_count: counters.excludedGenerated.size,
     discovery: {
       readme: readmeName,
       readme_links: readmeLinks,
