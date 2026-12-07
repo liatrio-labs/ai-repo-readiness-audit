@@ -240,27 +240,18 @@ function configured(files) {
   return out;
 }
 
-export function testOverlapFacts({
-  runners = [],
-  expand,
-  run,
-  ci = [],
-  docs = [],
-  inlineTests = [],
-}) {
-  const tracked = trackedFiles();
-  const config = configured(tracked);
-  const set = new Set(config.map((c) => c.tool));
-  const commands = [];
+function makeCommandAdder(commands) {
   const seen = new Set();
-  const add = (c) => {
+  return (c) => {
     const key = `${c.file}:${c.line}:${c.command}`;
     if (!seen.has(key)) {
       seen.add(key);
       commands.push(c);
     }
   };
+}
 
+function collectRunnerCommands(runners, expand, run, set, add) {
   for (const r of runners) {
     if (r.runner === "pyproject-scripts") continue;
     const lines = (readSafe(r.file) ?? "").split(/\r?\n/);
@@ -277,13 +268,19 @@ export function testOverlapFacts({
       });
     }
   }
+}
+
+function matchesPluginConfig(t, x) {
+  return (
+    x.tool === t.tool &&
+    t.task.file.test(base(x.file)) &&
+    t.task.text.test(x.text)
+  );
+}
+
+function collectPluginCommands(config, add) {
   for (const t of OVERLAP_TOOLS.filter((x) => x.task)) {
-    for (const c of config.filter(
-      (x) =>
-        x.tool === t.tool &&
-        t.task.file.test(base(x.file)) &&
-        t.task.text.test(x.text),
-    )) {
+    for (const c of config.filter((x) => matchesPluginConfig(t, x))) {
       add({
         kind: "plugin",
         file: c.file,
@@ -294,61 +291,82 @@ export function testOverlapFacts({
       });
     }
   }
+}
+
+function ciSourceFiles(s) {
+  return [
+    [s.path, s.raw],
+    ...(s.provider ? ciIncludedFiles(s.path, s.provider) : []).map((p) => [
+      p,
+      readSafe(p) ?? "",
+    ]),
+  ];
+}
+
+function addCiLineCommand(path, line, i, set, add) {
+  const cmd = ciCommand(line);
+  const tools = toolsIn(cmd, set);
+  if (!tools.length) return;
+  add({
+    kind: "ci",
+    file: path,
+    line: i + 1,
+    command: cmd
+      .trim()
+      .replace(/^-?\s*(?:run|script):\s*/, "")
+      .slice(0, 80),
+    target: null,
+    tools,
+  });
+}
+
+function collectCiCommands(ci, set, add) {
   for (const s of ci) {
-    const files = [
-      [s.path, s.raw],
-      ...(s.provider ? ciIncludedFiles(s.path, s.provider) : []).map((p) => [
-        p,
-        readSafe(p) ?? "",
-      ]),
-    ];
-    for (const [path, raw] of files) {
-      raw.split(/\r?\n/).forEach((l, i) => {
-        const cmd = ciCommand(l);
-        const tools = toolsIn(cmd, set);
-        if (tools.length)
-          add({
-            kind: "ci",
-            file: path,
-            line: i + 1,
-            command: cmd
-              .trim()
-              .replace(/^-?\s*(?:run|script):\s*/, "")
-              .slice(0, 80),
-            target: null,
-            tools,
-          });
-      });
+    for (const [path, raw] of ciSourceFiles(s)) {
+      raw
+        .split(/\r?\n/)
+        .forEach((l, i) => addCiLineCommand(path, l, i, set, add));
     }
   }
+}
 
-  const pkgName = (file) => {
-    if (base(file) !== "package.json") return null;
-    try {
-      return JSON.parse(readSafe(file) ?? "null")?.name ?? null;
-    } catch {
-      return null;
-    }
-  };
-  const home = (c) => dirOf(c.file.replace(/(^|\/)\.cargo\//, "$1"));
-  const reaches = (c, file, raw, code) => {
-    const dir = home(c);
-    if (within(dir, dirOf(file)) || raw.includes(dir)) return true;
-    const name = pkgName(c.file);
-    return Boolean(name && nameRe(name).test(code));
-  };
+function pkgName(file) {
+  if (base(file) !== "package.json") return null;
+  try {
+    return JSON.parse(readSafe(file) ?? "null")?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function commandHome(c) {
+  return dirOf(c.file.replace(/(^|\/)\.cargo\//, "$1"));
+}
+
+function reachesCommand(c, file, raw, code) {
+  const dir = commandHome(c);
+  if (within(dir, dirOf(file)) || raw.includes(dir)) return true;
+  const name = pkgName(c.file);
+  return Boolean(name && nameRe(name).test(code));
+}
+
+function docLineCommands(commands, file, line, code) {
+  return commands.filter(
+    (c) =>
+      c.target &&
+      (nameRe(c.target).test(code) || line.includes(c.command)) &&
+      reachesCommand(c, file, line, code),
+  );
+}
+
+function scanDocHits(docs, commands, set) {
   const docHits = [];
   for (const file of docs) {
     const raw = readSafe(file) ?? "";
     const code = codeLines(raw);
     raw.split(/\r?\n/).forEach((l, i) => {
       const tools = toolsIn(code[i], set);
-      const cmds = commands.filter(
-        (c) =>
-          c.target &&
-          (nameRe(c.target).test(code[i]) || l.includes(c.command)) &&
-          reaches(c, file, l, code[i]),
-      );
+      const cmds = docLineCommands(commands, file, l, code[i]);
       if (tools.length || cmds.length)
         docHits.push({
           file,
@@ -360,6 +378,10 @@ export function testOverlapFacts({
         });
     });
   }
+  return docHits;
+}
+
+function addDocCommands(docHits, config, add) {
   for (const d of docHits) {
     const own = d.tools.filter((t) => config.some((c) => c.tool === t));
     if (own.length && !d.cmds.length)
@@ -372,21 +394,50 @@ export function testOverlapFacts({
         tools: own,
       });
   }
+}
+
+function commandNamedInDoc(c, d) {
+  if (c.kind === "docs") return d.file === c.file && d.line === c.line;
+  if (c.target) return d.cmds.includes(c);
+  return c.tools.some((t) => d.tools.includes(t));
+}
+
+function attachCommandDocs(commands, docHits) {
   for (const c of commands) {
-    const named = (d) =>
-      c.kind === "docs"
-        ? d.file === c.file && d.line === c.line
-        : c.target
-          ? d.cmds.includes(c)
-          : c.tools.some((t) => d.tools.includes(t));
     c.docs = docHits
-      .filter(named)
+      .filter((d) => commandNamedInDoc(c, d))
       .slice(0, 3)
       .map((d) => `${d.file}:${d.line}`);
   }
+}
 
-  const rank = (c) => (c.tools.length ? 2 : 0) + (c.docs.length ? 1 : 0);
-  commands.sort((a, b) => rank(b) - rank(a));
+function commandRank(c) {
+  return (c.tools.length ? 2 : 0) + (c.docs.length ? 1 : 0);
+}
+
+export function testOverlapFacts({
+  runners = [],
+  expand,
+  run,
+  ci = [],
+  docs = [],
+  inlineTests = [],
+}) {
+  const tracked = trackedFiles();
+  const config = configured(tracked);
+  const set = new Set(config.map((c) => c.tool));
+  const commands = [];
+  const add = makeCommandAdder(commands);
+
+  collectRunnerCommands(runners, expand, run, set, add);
+  collectPluginCommands(config, add);
+  collectCiCommands(ci, set, add);
+
+  const docHits = scanDocHits(docs, commands, set);
+  addDocCommands(docHits, config, add);
+  attachCommandDocs(commands, docHits);
+
+  commands.sort((a, b) => commandRank(b) - commandRank(a));
   return {
     test_files: new Set([
       ...tracked.filter((p) => !SKIP_PATH.test(p) && testFileEcosystem(p)),
