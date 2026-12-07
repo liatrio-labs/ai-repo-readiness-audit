@@ -200,8 +200,7 @@ function applyServerTomlKey(cur, key, value) {
       cfg.http_headers[h] = "";
       cur.var_names.push(v);
     }
-  } else if (key === "bearer_token_env_var")
-    cur.var_names.push(unquote(value));
+  } else if (key === "bearer_token_env_var") cur.var_names.push(unquote(value));
   else if (key === "env_vars") cur.var_names.push(...tomlStrings(value));
   else if (key === "enabled_tools" || key === "disabled_tools")
     cfg[key] = tomlStrings(value);
@@ -602,35 +601,53 @@ function docSetupLines(files) {
   });
 }
 
-export function detectMcp(agentsName = null, paths = {}) {
+function parseMcpSettingsServers(content, key) {
+  if (key === null) {
+    const codex = parseCodexMcpServers(content);
+    return {
+      parsed: codex,
+      servers: codex.map((s) => describeServer(s.name, s.config, s.var_names)),
+    };
+  }
+  const parsed = parseJsonc(content);
+  const block = parsed && parsed[key];
+  const servers =
+    block && typeof block === "object"
+      ? Object.entries(block).map(([name, config]) =>
+          describeServer(name, config),
+        )
+      : [];
+  return { parsed, servers };
+}
+
+function keepMcpSettingsFile(dedicated, parsed, servers) {
+  return dedicated || parsed === null || servers.length > 0;
+}
+
+function geminiServerFilters(parsed) {
+  const m = plainObject(plainObject(parsed).mcp);
+  return {
+    allowed: strList(m.allowed),
+    excluded: strList(m.excluded),
+  };
+}
+
+function mergeUniqueServers(globalServers, servers) {
+  for (const entry of servers) {
+    if (!globalServers.find((g) => g.name === entry.name))
+      globalServers.push(entry);
+  }
+}
+
+function collectMcpSettingsFiles() {
   const settingsFiles = [];
   const globalServers = [];
-
   for (const { path, harness, key, dedicated } of MCP_SETTINGS_PATHS) {
     if (!isTracked(path)) continue;
     const content = readSafe(path) ?? "";
-    let parsed;
-    let servers = [];
-    if (key === null) {
-      const codex = parseCodexMcpServers(content);
-      parsed = codex;
-      servers = codex.map((s) => describeServer(s.name, s.config, s.var_names));
-      if (!dedicated && codex.length === 0) continue;
-    } else {
-      parsed = parseJsonc(content);
-      const block = parsed && parsed[key];
-      if (block && typeof block === "object") {
-        servers = Object.entries(block).map(([name, config]) =>
-          describeServer(name, config),
-        );
-      } else if (!dedicated && parsed !== null) {
-        continue;
-      }
-    }
-    for (const entry of servers) {
-      if (!globalServers.find((g) => g.name === entry.name))
-        globalServers.push(entry);
-    }
+    const { parsed, servers } = parseMcpSettingsServers(content, key);
+    if (!keepMcpSettingsFile(dedicated, parsed, servers)) continue;
+    mergeUniqueServers(globalServers, servers);
     const file = {
       path: toPosix(path),
       harness,
@@ -638,74 +655,95 @@ export function detectMcp(agentsName = null, paths = {}) {
       mcp_server_count: servers.length,
       mcp_servers: servers,
     };
-    if (harness === "gemini-cli") {
-      const m = plainObject(plainObject(parsed).mcp);
-      file.server_filters = {
-        allowed: strList(m.allowed),
-        excluded: strList(m.excluded),
-      };
-    }
+    if (harness === "gemini-cli")
+      file.server_filters = geminiServerFilters(parsed);
     settingsFiles.push(file);
   }
+  return { settingsFiles, globalServers };
+}
 
-  const claudeSettings =
-    CLAUDE_SETTINGS_PATHS.filter(isTracked).map(readClaudeSettings);
+const AGENT_CONFIG_DIRS = [
+  [".claude/agents", "claude-code"],
+  [".gemini/agents", "gemini-cli"],
+];
 
+function collectAgentConfigs() {
   const agentConfigs = [];
-  const agentsDirExists = trackedFiles().some((p) =>
-    p.startsWith(".claude/agents/"),
-  );
-  for (const [dir, harness] of [
-    [".claude/agents", "claude-code"],
-    [".gemini/agents", "gemini-cli"],
-  ]) {
+  for (const [dir, harness] of AGENT_CONFIG_DIRS) {
     for (const f of agentFiles(dir))
       agentConfigs.push(parseAgentFile(f, harness));
   }
+  return agentConfigs;
+}
 
+function uniqueNamedServers() {
+  const seen = new Set();
+  const items = [];
+  return {
+    items,
+    add(s) {
+      if (!seen.has(s.name)) {
+        seen.add(s.name);
+        items.push(s);
+      }
+    },
+  };
+}
+
+function configOriginServer(g) {
+  return {
+    name: g.name,
+    origin: "config",
+    credential_keys: credentialKeys(g),
+    read_only: g.read_only,
+    description: null,
+  };
+}
+
+function subagentOriginServer(a, s) {
+  return {
+    name: s.name,
+    origin: "subagent",
+    harness: a.harness,
+    credential_keys: s.credential_keys ?? [],
+    description: a.description ? { path: a.path, text: a.description } : null,
+  };
+}
+
+function docsOriginServer(l) {
+  return {
+    name: l.server,
+    origin: "docs",
+    harnesses: l.harnesses,
+    credential_keys: [],
+    description: null,
+  };
+}
+
+function collectDocServers(globalServers, agentConfigs, setupLines) {
+  const { items, add } = uniqueNamedServers();
+  for (const g of globalServers) add(configOriginServer(g));
+  for (const a of agentConfigs) {
+    for (const s of a.mcp_servers.filter((x) => x.inline))
+      add(subagentOriginServer(a, s));
+  }
+  for (const l of setupLines) if (l.server) add(docsOriginServer(l));
+  return items;
+}
+
+export function detectMcp(agentsName = null, paths = {}) {
+  const { settingsFiles, globalServers } = collectMcpSettingsFiles();
+  const claudeSettings =
+    CLAUDE_SETTINGS_PATHS.filter(isTracked).map(readClaudeSettings);
+  const agentConfigs = collectAgentConfigs();
+  const agentsDirExists = trackedFiles().some((p) =>
+    p.startsWith(".claude/agents/"),
+  );
   const docFiles = agentDocFiles(agentsName, { paths });
   const setupLines = docSetupLines(
     docFiles.filter((f) => !AGENT_FILE_RE.test(f)),
   );
-
-  const docServers = [];
-  const seen = new Set();
-  const add = (s) => {
-    if (!seen.has(s.name)) {
-      seen.add(s.name);
-      docServers.push(s);
-    }
-  };
-  for (const g of globalServers)
-    add({
-      name: g.name,
-      origin: "config",
-      credential_keys: credentialKeys(g),
-      read_only: g.read_only,
-      description: null,
-    });
-  for (const a of agentConfigs) {
-    for (const s of a.mcp_servers.filter((x) => x.inline)) {
-      add({
-        name: s.name,
-        origin: "subagent",
-        harness: a.harness,
-        credential_keys: s.credential_keys ?? [],
-        description: a.description
-          ? { path: a.path, text: a.description }
-          : null,
-      });
-    }
-  }
-  for (const l of setupLines)
-    if (l.server)
-      add({
-        name: l.server,
-        origin: "docs",
-        harnesses: l.harnesses,
-        credential_keys: [],
-        description: null,
-      });
+  const docServers = collectDocServers(globalServers, agentConfigs, setupLines);
 
   return {
     settings_files: settingsFiles,
