@@ -755,32 +755,37 @@ function skillSubmodules(tracked, roots) {
   }
 }
 
-export function enrichSkillsWithVcs(packages) {
-  if (packages.length === 0) return [];
-  const paths = packages.map((p) => p.skill_md_path);
-  const git = (args) =>
-    execFileSync("git", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      maxBuffer: 64 * 1024 * 1024,
-    });
+function runGit(args) {
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
 
-  const trackedSet = new Set();
-  try {
-    for (const p of git(["ls-files", "-z", "--", ...paths.map(literal)]).split(
-      "\0",
-    )) {
-      if (p) trackedSet.add(toPosix(p));
-    }
-  } catch {
-    /* ignore — graceful degradation if git unavailable */
+function nulSeparatedPaths(output) {
+  const paths = new Set();
+  for (const p of output.split("\0")) {
+    if (p) paths.add(toPosix(p));
   }
+  return paths;
+}
 
-  const tracked = paths.filter((p) => trackedSet.has(p));
-  const inHead = new Set();
-  if (tracked.length > 0) {
-    try {
-      for (const p of git([
+function trackedSkillMdSet(paths) {
+  try {
+    return nulSeparatedPaths(
+      runGit(["ls-files", "-z", "--", ...paths.map(literal)]),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function committedSkillMdSet(tracked) {
+  if (tracked.length === 0) return new Set();
+  try {
+    return nulSeparatedPaths(
+      runGit([
         "ls-tree",
         "-r",
         "-z",
@@ -788,35 +793,48 @@ export function enrichSkillsWithVcs(packages) {
         "HEAD",
         "--",
         ...tracked.map(literal),
-      ]).split("\0")) {
-        if (p) inHead.add(toPosix(p));
-      }
-    } catch {
-      /* no commits */
-    }
+      ]),
+    );
+  } catch {
+    return new Set();
   }
+}
 
+function recordSkillLogLine(lastCommit, line, date) {
+  if (line.startsWith("\0")) return line.slice(1).trim();
+  if (line && date && !lastCommit.has(line))
+    lastCommit.set(toPosix(line), date);
+  return date;
+}
+
+function skillLastCommitMap(tracked) {
   const lastCommit = new Map();
-  if (tracked.length > 0) {
-    try {
-      let date = null;
-      for (const line of git([
-        "log",
-        "--format=%x00%cI",
-        "--name-only",
-        "--",
-        ...tracked.map(literal),
-      ]).split("\n")) {
-        if (line.startsWith("\0")) date = line.slice(1).trim();
-        else if (line && date && !lastCommit.has(line))
-          lastCommit.set(toPosix(line), date);
-        if (lastCommit.size === tracked.length) break;
-      }
-    } catch {
-      /* ignore */
+  if (tracked.length === 0) return lastCommit;
+  try {
+    let date = null;
+    for (const line of runGit([
+      "log",
+      "--format=%x00%cI",
+      "--name-only",
+      "--",
+      ...tracked.map(literal),
+    ]).split("\n")) {
+      date = recordSkillLogLine(lastCommit, line, date);
+      if (lastCommit.size === tracked.length) break;
     }
+  } catch {
+    return lastCommit;
   }
+  return lastCommit;
+}
 
+export function enrichSkillsWithVcs(packages) {
+  if (packages.length === 0) return [];
+  const paths = packages.map((p) => p.skill_md_path);
+  const trackedSet = trackedSkillMdSet(paths);
+  const tracked = paths.filter((p) => trackedSet.has(p));
+  const inHead = committedSkillMdSet(tracked);
+  const lastCommit = skillLastCommitMap(tracked);
   return packages.map((pkg) => ({
     ...pkg,
     git_tracked: trackedSet.has(pkg.skill_md_path),
