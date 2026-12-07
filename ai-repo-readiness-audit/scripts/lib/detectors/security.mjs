@@ -354,6 +354,40 @@ function normalizeGhEvent(ev) {
   }
 }
 
+function addGhNativeEvent(raw, name) {
+  if (GH_NATIVE_EVENTS.has(name)) raw.add(name);
+}
+
+function addInlineOnTriggers(raw, rest) {
+  if (rest.startsWith("[") && rest.endsWith("]")) {
+    for (const ev of rest.slice(1, -1).split(",")) {
+      addGhNativeEvent(raw, ev.trim().replace(/^["']|["']$/g, ""));
+    }
+    return;
+  }
+  addGhNativeEvent(raw, rest.replace(/^["']|["']$/g, ""));
+}
+
+function yamlTopLevelEnded(line) {
+  return line.length > 0 && !/^\s/.test(line) && line.trim() !== "";
+}
+
+function addOnBlockLineTrigger(raw, line) {
+  const mapMatch = line.match(/^\s+([a-z_]+)\s*:/);
+  const listMatch = line.match(/^\s*-\s*([a-z_]+)\s*$/);
+  if (listMatch) addGhNativeEvent(raw, listMatch[1]);
+  else if (mapMatch) addGhNativeEvent(raw, mapMatch[1]);
+}
+
+function normalizedGhTriggerEvents(raw) {
+  const normalized = new Set();
+  for (const ev of raw) {
+    const n = normalizeGhEvent(ev);
+    if (n) normalized.add(n);
+  }
+  return [...normalized];
+}
+
 // The trigger key may be quoted (yamllint's `truthy` rule asks for it, since a
 // bare `on` is a YAML 1.1 boolean) or already read as `true` by such a parser.
 function extractGhActionsTriggers(content) {
@@ -368,33 +402,19 @@ function extractGhActionsTriggers(content) {
       if (!m) continue;
       const rest = m[1].split("#")[0].trim();
       if (rest) {
-        if (rest.startsWith("[") && rest.endsWith("]")) {
-          for (const ev of rest.slice(1, -1).split(",")) {
-            const t = ev.trim().replace(/^["']|["']$/g, "");
-            if (GH_NATIVE_EVENTS.has(t)) raw.add(t);
-          }
-        } else {
-          const t = rest.replace(/^["']|["']$/g, "");
-          if (GH_NATIVE_EVENTS.has(t)) raw.add(t);
-        }
+        addInlineOnTriggers(raw, rest);
         break;
       }
       inOnBlock = true;
       continue;
     }
-    if (line.length > 0 && !/^\s/.test(line) && line.trim() !== "") break;
-    const mapMatch = line.match(/^\s+([a-z_]+)\s*:/);
-    const listMatch = line.match(/^\s*-\s*([a-z_]+)\s*$/);
-    if (listMatch && GH_NATIVE_EVENTS.has(listMatch[1])) raw.add(listMatch[1]);
-    else if (mapMatch && GH_NATIVE_EVENTS.has(mapMatch[1]))
-      raw.add(mapMatch[1]);
+    if (yamlTopLevelEnded(line)) break;
+    addOnBlockLineTrigger(raw, line);
   }
-  const normalized = new Set();
-  for (const ev of raw) {
-    const n = normalizeGhEvent(ev);
-    if (n) normalized.add(n);
-  }
-  return { raw_events: [...raw], normalized_events: [...normalized] };
+  return {
+    raw_events: [...raw],
+    normalized_events: normalizedGhTriggerEvents(raw),
+  };
 }
 
 // GitLab CI (`.gitlab-ci.yml`). The pipeline runs on every push unless
