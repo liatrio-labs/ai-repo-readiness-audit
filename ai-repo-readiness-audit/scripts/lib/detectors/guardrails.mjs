@@ -410,15 +410,23 @@ function trackedFiles(paths) {
   }
 }
 
-function hooksPathWiring(dir) {
-  const wiring = [];
+function packageJsonHooksPathWiring(dir) {
   const pkg = readSafe("package.json");
   if (pkg && hooksPathValues(pkg).includes(dir))
-    wiring.push({ kind: "package.json", path: "package.json" });
+    return [{ kind: "package.json", path: "package.json" }];
+  return [];
+}
+
+function taskRunnerHooksPathWiring(dir) {
+  const wiring = [];
   for (const p of HOOKS_PATH_TASK_FILES) {
     if (isFile(p) && hooksPathValues(readSafe(p)).includes(dir))
       wiring.push({ kind: "task-runner", path: p });
   }
+  return wiring;
+}
+
+function collectHooksPathScriptCandidates(dir) {
   const scriptCandidates = [];
   for (const d of [...HOOKS_PATH_SCRIPT_DIRS, dir]) {
     let names;
@@ -432,25 +440,41 @@ function hooksPathWiring(dir) {
       scriptCandidates.push(d === "." ? name : `${d}/${name}`);
     }
   }
-  for (const p of scriptCandidates) {
+  return scriptCandidates;
+}
+
+function setupScriptHooksPathWiring(dir) {
+  const wiring = [];
+  for (const p of collectHooksPathScriptCandidates(dir)) {
     if (isFile(p) && hooksPathValues(readSafe(p)).includes(dir))
       wiring.push({ kind: "setup-script", path: toPosix(p) });
   }
+  return wiring;
+}
+
+function gitConfigHooksPathWiring(dir) {
   try {
     const configured = execFileSync(
       "git",
       ["config", "--get", "core.hooksPath"],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     ).trim();
-    if (configured) {
-      const rel = toPosix(relative(process.cwd(), resolve(configured)));
-      if (normHooksPath(rel) === dir)
-        wiring.push({ kind: "git-config", path: null });
-    }
+    if (!configured) return [];
+    const rel = toPosix(relative(process.cwd(), resolve(configured)));
+    if (normHooksPath(rel) === dir) return [{ kind: "git-config", path: null }];
+    return [];
   } catch {
-    /* unset */
+    return [];
   }
-  return wiring;
+}
+
+function hooksPathWiring(dir) {
+  return [
+    ...packageJsonHooksPathWiring(dir),
+    ...taskRunnerHooksPathWiring(dir),
+    ...setupScriptHooksPathWiring(dir),
+    ...gitConfigHooksPathWiring(dir),
+  ];
 }
 
 const PUSH_HOOK_RE = /^pre-push$/;
