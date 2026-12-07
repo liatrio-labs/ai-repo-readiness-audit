@@ -581,17 +581,11 @@ export function detectHarnessFiles() {
   return { files, suggested_harnesses: suggested };
 }
 
-export function detectProjects() {
-  const c = currentContext();
-  if (c.projects) return c.projects;
-  const markerEco = markerTables("project_markers");
-  const { list: workspaces, sln_count } = detectWorkspaces();
-  const memberRes = workspaces.flatMap((w) =>
-    w.members.filter((m) => !m.startsWith("!")).map(globToRe),
-  );
-  const isMember = (dir) => memberRes.some((re) => re.test(dir));
+function memberGlobs(members) {
+  return members.filter((m) => !m.startsWith("!")).map(globToRe);
+}
 
-  const byEco = new Map();
+function collectAgentFiles() {
   const agentFiles = new Map();
   for (const p of scanFiles().code) {
     if (!/(^|\/)(agents|claude)\.md$/i.test(p)) continue;
@@ -600,6 +594,11 @@ export function detectProjects() {
     e[name.toLowerCase() === "agents.md" ? "agents" : "claude"] = name;
     agentFiles.set(dirOf(p), e);
   }
+  return agentFiles;
+}
+
+function collectMarkersByEco(markerEco) {
+  const byEco = new Map();
   for (const p of scanFiles().clean) {
     const name = base(p);
     const eco = markerEco(name);
@@ -610,19 +609,25 @@ export function detectProjects() {
     m.get(dir).push(name);
     byEco.set(eco, m);
   }
+  return byEco;
+}
 
+function absorbedByKept(dir, kept) {
+  let parent = dir;
+  while (parent.includes("/")) {
+    parent = parent.slice(0, parent.lastIndexOf("/"));
+    if (kept.has(parent)) return true;
+  }
+  return false;
+}
+
+function foldProjectsByEco(byEco, isMember) {
   const projects = new Map();
   let folded = 0;
   for (const [eco, dirs] of byEco) {
     const kept = new Set();
     for (const dir of [...dirs.keys()].sort((a, b) => depth(a) - depth(b))) {
-      let parent = dir;
-      let absorbed = false;
-      while (!absorbed && parent.includes("/")) {
-        parent = parent.slice(0, parent.lastIndexOf("/"));
-        absorbed = kept.has(parent);
-      }
-      if (absorbed && !isMember(dir)) {
+      if (absorbedByKept(dir, kept) && !isMember(dir)) {
         folded++;
         continue;
       }
@@ -633,25 +638,28 @@ export function detectProjects() {
       projects.set(dir, proj);
     }
   }
+  return { projects, folded };
+}
 
-  const sorted = [...projects.values()].sort(
-    (a, b) => depth(a.dir) - depth(b.dir) || a.dir.localeCompare(b.dir),
-  );
+function decorateProjects(sorted, isMember, agentFiles) {
   for (const p of sorted) {
     p.workspace_member = p.dir !== "." && isMember(p.dir);
     Object.assign(p, agentFileState(p.dir, agentFiles.get(p.dir)));
   }
+}
+
+function attachWorkspaceMatches(workspaces, sorted) {
   for (const w of workspaces) {
-    const res = w.members.filter((m) => !m.startsWith("!")).map(globToRe);
+    const res = memberGlobs(w.members);
     w.matched_projects = sorted.filter(
       (p) => p.dir !== "." && res.some((re) => re.test(p.dir)),
     ).length;
     w.members = w.members.slice(0, LIMITS.members);
   }
+}
 
-  const nonRoot = sorted.filter((p) => p.dir !== ".");
-  const suggestion = suggestMonorepo(workspaces, nonRoot, sln_count);
-  c.projects = {
+function projectsSnapshot(sorted, folded, workspaces, sln_count, suggestion) {
+  return {
     total: sorted.length,
     folded_markers: folded,
     truncated: sorted.length > LIMITS.projects,
@@ -667,6 +675,32 @@ export function detectProjects() {
     sln_count,
     ...suggestion,
   };
+}
+
+export function detectProjects() {
+  const c = currentContext();
+  if (c.projects) return c.projects;
+  const markerEco = markerTables("project_markers");
+  const { list: workspaces, sln_count } = detectWorkspaces();
+  const memberRes = workspaces.flatMap((w) => memberGlobs(w.members));
+  const isMember = (dir) => memberRes.some((re) => re.test(dir));
+  const agentFiles = collectAgentFiles();
+  const byEco = collectMarkersByEco(markerEco);
+  const { projects, folded } = foldProjectsByEco(byEco, isMember);
+  const sorted = [...projects.values()].sort(
+    (a, b) => depth(a.dir) - depth(b.dir) || a.dir.localeCompare(b.dir),
+  );
+  decorateProjects(sorted, isMember, agentFiles);
+  attachWorkspaceMatches(workspaces, sorted);
+  const nonRoot = sorted.filter((p) => p.dir !== ".");
+  const suggestion = suggestMonorepo(workspaces, nonRoot, sln_count);
+  c.projects = projectsSnapshot(
+    sorted,
+    folded,
+    workspaces,
+    sln_count,
+    suggestion,
+  );
   return c.projects;
 }
 
