@@ -1132,70 +1132,82 @@ export function detectAgentHooks() {
   };
 }
 
-export function detectTests() {
-  const TEST_DIR_NAMES = ["tests", "test", "__tests__", "spec", "specs"];
-  const E2E_DIR_NAMES = [
-    "e2e",
-    "cypress",
-    "playwright",
-    "integration",
-    "integration-tests",
-    "tests/e2e",
-    "tests/integration",
-    "test/e2e",
-    "test/integration",
-  ];
-  const SMOKE_DIR_NAMES = [
-    "smoke",
-    "tests/smoke",
-    "test/smoke",
-    "smoke-tests",
-    "smoketest",
-    "smoketests",
-  ];
+const TEST_DIR_NAMES = ["tests", "test", "__tests__", "spec", "specs"];
+const E2E_DIR_NAMES = [
+  "e2e",
+  "cypress",
+  "playwright",
+  "integration",
+  "integration-tests",
+  "tests/e2e",
+  "tests/integration",
+  "test/e2e",
+  "test/integration",
+];
+const SMOKE_DIR_NAMES = [
+  "smoke",
+  "tests/smoke",
+  "test/smoke",
+  "smoke-tests",
+  "smoketest",
+  "smoketests",
+];
 
+function listDirents(path) {
+  try {
+    return listDir(path, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
+function isScannableTopDir(entry) {
+  return (
+    entry.isDirectory() &&
+    !entry.name.startsWith(".") &&
+    entry.name !== "node_modules" &&
+    entry.name !== "vendor"
+  );
+}
+
+function collectTopLevelTestDirs() {
   const testDirs = [];
   const e2eDirs = [];
   const smokeDirs = [];
-
-  let topEntries = [];
-  try {
-    topEntries = listDir(".", { withFileTypes: true });
-  } catch {
-    /* ignore */
-  }
-  for (const e of topEntries) {
-    if (!e.isDirectory()) continue;
-    if (e.name.startsWith(".")) continue;
-    if (e.name === "node_modules" || e.name === "vendor") continue;
+  for (const e of listDirents(".")) {
+    if (!isScannableTopDir(e)) continue;
     const lower = e.name.toLowerCase();
-    if (TEST_DIR_NAMES.includes(lower)) testDirs.push(toPosix(e.name));
-    if (E2E_DIR_NAMES.includes(lower)) e2eDirs.push(toPosix(e.name));
-    if (SMOKE_DIR_NAMES.includes(lower)) smokeDirs.push(toPosix(e.name));
+    const path = toPosix(e.name);
+    if (TEST_DIR_NAMES.includes(lower)) testDirs.push(path);
+    if (E2E_DIR_NAMES.includes(lower)) e2eDirs.push(path);
+    if (SMOKE_DIR_NAMES.includes(lower)) smokeDirs.push(path);
   }
+  return { testDirs, e2eDirs, smokeDirs };
+}
 
-  for (const td of [...testDirs]) {
-    let inner;
-    try {
-      inner = listDir(td, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const e of inner) {
+function collectNestedE2eSmokeDirs(testDirs) {
+  const e2eDirs = [];
+  const smokeDirs = [];
+  for (const td of testDirs) {
+    for (const e of listDirents(td)) {
       if (!e.isDirectory()) continue;
       const lower = e.name.toLowerCase();
-      const full = `${td}/${e.name}`;
-      if (E2E_DIR_NAMES.includes(lower) || lower === "e2e")
-        e2eDirs.push(toPosix(full));
+      const full = toPosix(`${td}/${e.name}`);
+      if (E2E_DIR_NAMES.includes(lower) || lower === "e2e") e2eDirs.push(full);
       if (SMOKE_DIR_NAMES.includes(lower) || lower === "smoke")
-        smokeDirs.push(toPosix(full));
+        smokeDirs.push(full);
     }
   }
+  return { e2eDirs, smokeDirs };
+}
 
+export function detectTests() {
+  const top = collectTopLevelTestDirs();
+  const nested = collectNestedE2eSmokeDirs(top.testDirs);
   return {
-    test_directories: [...new Set(testDirs)],
-    e2e_directories: [...new Set(e2eDirs)],
-    smoke_directories: [...new Set(smokeDirs)],
+    test_directories: [...new Set(top.testDirs)],
+    e2e_directories: [...new Set([...top.e2eDirs, ...nested.e2eDirs])],
+    smoke_directories: [...new Set([...top.smokeDirs, ...nested.smokeDirs])],
     files: detectTestFiles(),
   };
 }
