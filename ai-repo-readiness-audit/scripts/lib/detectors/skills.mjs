@@ -619,79 +619,101 @@ const PLUGIN_KINDS_FOUND = [
   ".factory-plugin",
   ".plugin",
 ];
-function skillReach(shipped, pluginRoots, tracked, shippedFolders = new Map()) {
-  const real = (p) =>
-    insideRepo(p)
-      ? toPosix(relative(realpathSync("."), realpathSync(p))) || "."
-      : null;
-  const trackedSet = new Set(tracked);
-  const committed = (dir, e) => {
-    if (trackedSet.has(`${dir}/${e}/SKILL.md`) || trackedSet.has(`${dir}/${e}`))
-      return true;
-    const parts = dir.split("/");
-    return parts.some((_, i) =>
-      trackedSet.has(parts.slice(0, i + 1).join("/")),
-    );
-  };
+
+function realPathInRepo(p) {
+  return insideRepo(p)
+    ? toPosix(relative(realpathSync("."), realpathSync(p))) || "."
+    : null;
+}
+
+function isCommittedSkillEntry(trackedSet, dir, e) {
+  if (trackedSet.has(`${dir}/${e}/SKILL.md`) || trackedSet.has(`${dir}/${e}`))
+    return true;
+  const parts = dir.split("/");
+  return parts.some((_, i) => trackedSet.has(parts.slice(0, i + 1).join("/")));
+}
+
+function collectReachDirPkgs(dir, trackedSet, byName) {
+  try {
+    const pkgs = [];
+    for (const e of listDir(dir)) {
+      const pkg =
+        isFile(`${dir}/${e}/SKILL.md`) &&
+        isCommittedSkillEntry(trackedSet, dir, e) &&
+        realPathInRepo(`${dir}/${e}`);
+      if (!pkg) continue;
+      pkgs.push(pkg);
+      const name =
+        extractFrontmatterField(
+          readSafe(`${dir}/${e}/SKILL.md`) ?? "",
+          "name",
+        ) || e;
+      byName.set(name, new Set([...(byName.get(name) ?? []), pkg]));
+    }
+    return pkgs;
+  } catch {
+    return [];
+  }
+}
+
+function scanReachFolders(trackedSet) {
   const folders = {};
   const byName = new Map();
   for (const dir of REACH_DIRS) {
     if (!isDir(dir)) continue;
-    const pkgs = [];
-    try {
-      for (const e of listDir(dir)) {
-        const pkg =
-          isFile(`${dir}/${e}/SKILL.md`) &&
-          committed(dir, e) &&
-          real(`${dir}/${e}`);
-        if (!pkg) continue;
-        pkgs.push(pkg);
-        const name =
-          extractFrontmatterField(
-            readSafe(`${dir}/${e}/SKILL.md`) ?? "",
-            "name",
-          ) || e;
-        byName.set(name, new Set([...(byName.get(name) ?? []), pkg]));
-      }
-    } catch {
-      /* unreadable */
-    }
+    const pkgs = collectReachDirPkgs(dir, trackedSet, byName);
     if (pkgs.length) folders[dir] = pkgs;
   }
   const copies = [...byName.values()]
     .filter((set) => set.size > 1)
     .map((set) => [...set].sort())
     .slice(0, 10);
+  return { folders, copies };
+}
+
+function mergeShippedReachFolders(folders, shippedFolders) {
   for (const [dir, pkgs] of shippedFolders) {
     const suffix = dir.match(/\.[a-z]+\/skills$/)?.[0];
     if (!suffix || suffix === dir || !REACH_DIRS.includes(suffix)) continue;
     folders[suffix] = [
       ...new Set([
         ...(folders[suffix] ?? []),
-        ...pkgs.map(real).filter(Boolean),
+        ...pkgs.map(realPathInRepo).filter(Boolean),
       ]),
     ];
   }
-  const plugins = pluginRoots.map((root) => {
-    const at = root === "." ? "" : `${root}/`;
-    return {
-      dir: root,
-      kinds: [
-        ...PLUGIN_KINDS_FOUND.filter((k) =>
-          tracked.includes(`${at}${k}/plugin.json`),
-        ),
-        ...(tracked.includes(`${at}plugin.json`) ? ["plugin.json"] : []),
-      ],
-      packages: [...shipped]
-        .filter((p) => p.startsWith(`${at}skills/`))
-        .map(real)
-        .filter(Boolean),
-    };
-  });
+}
+
+function pluginReachKinds(tracked, at) {
+  return [
+    ...PLUGIN_KINDS_FOUND.filter((k) =>
+      tracked.includes(`${at}${k}/plugin.json`),
+    ),
+    ...(tracked.includes(`${at}plugin.json`) ? ["plugin.json"] : []),
+  ];
+}
+
+function pluginReachEntry(root, shipped, tracked) {
+  const at = root === "." ? "" : `${root}/`;
   return {
-    packages: [...new Set([...shipped].map(real).filter(Boolean))],
+    dir: root,
+    kinds: pluginReachKinds(tracked, at),
+    packages: [...shipped]
+      .filter((p) => p.startsWith(`${at}skills/`))
+      .map(realPathInRepo)
+      .filter(Boolean),
+  };
+}
+
+function skillReach(shipped, pluginRoots, tracked, shippedFolders = new Map()) {
+  const { folders, copies } = scanReachFolders(new Set(tracked));
+  mergeShippedReachFolders(folders, shippedFolders);
+  return {
+    packages: [...new Set([...shipped].map(realPathInRepo).filter(Boolean))],
     folders,
-    plugins,
+    plugins: pluginRoots.map((root) =>
+      pluginReachEntry(root, shipped, tracked),
+    ),
     copies,
   };
 }
