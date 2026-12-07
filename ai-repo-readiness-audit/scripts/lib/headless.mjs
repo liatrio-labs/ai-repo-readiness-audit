@@ -362,6 +362,95 @@ const GL_KEYWORDS = new Set([
   "spec",
 ]);
 
+function gitlabCiJobs(lines, job) {
+  const top = lines.flatMap((l, i) =>
+    indentOf(l) === 0 && live(l) && keyOf(l) ? [i] : [],
+  );
+  const named = (n) => top.find((i) => keyOf(lines[i]) === n);
+  const dflt = named("default");
+  const global = imagesUnder(
+    lines,
+    dflt !== undefined ? child(lines, dflt, "services") : -1,
+  );
+  const fileWide = global.length
+    ? global
+    : imagesUnder(lines, named("services") ?? -1);
+  return top
+    .filter(
+      (i) =>
+        !GL_KEYWORDS.has(keyOf(lines[i])) && !keyOf(lines[i]).startsWith("."),
+    )
+    .map((i) => {
+      const ext = child(lines, i, "extends");
+      const names =
+        ext === -1
+          ? []
+          : [
+              valueOf(lines[ext]),
+              ...children(lines, ext).map((k) =>
+                lines[k].replace(/^\s*-\s+/, ""),
+              ),
+            ]
+              .flatMap((v) => v.replace(/^\[|\]$/g, "").split(","))
+              .map((v) => v.trim().replace(/^(["'])(.*)\1$/, "$2"))
+              .filter(Boolean);
+      const templates = names.map(named).filter((t) => t !== undefined);
+      const own = imagesUnder(lines, child(lines, i, "services"));
+      const inherited =
+        templates
+          .map((t) => imagesUnder(lines, child(lines, t, "services")))
+          .findLast((x) => x.length) ?? [];
+      const extra = templates.flatMap((t) =>
+        lines.slice(t, blockEnd(lines, t)),
+      );
+      return job(
+        i,
+        own.length ? own : inherited.length ? inherited : fileWide,
+        extra,
+      );
+    });
+}
+
+function azurePipelineJobs(lines) {
+  const res = topKey(lines, "resources");
+  const list = res === -1 ? -1 : child(lines, res, "containers");
+  const containers = new Map();
+  for (const k of list === -1 ? [] : children(lines, list)) {
+    if (keyOf(lines[k]) !== "container") continue;
+    const img = children(lines, k).find((x) => keyOf(lines[x]) === "image");
+    if (img !== undefined)
+      containers.set(valueOf(lines[k]), {
+        image: valueOf(lines[img]),
+        line: img,
+      });
+  }
+  const starts = lines.flatMap((l, i) =>
+    /^\s*-\s+(?:job|deployment)\s*:/.test(l) ? [i] : [],
+  );
+  const units = starts.length
+    ? starts.map((i) => [i, blockEnd(lines, i)])
+    : [[0, lines.length]];
+  return units.map(([from, to]) => {
+    const at = lines
+      .slice(from, to)
+      .findIndex((l) => keyOf(l) === "services" && !valueOf(l));
+    const services =
+      at === -1
+        ? []
+        : children(lines, from + at).map(
+            (k) =>
+              containers.get(valueOf(lines[k])) ?? {
+                image: valueOf(lines[k]),
+                line: k,
+              },
+          );
+    return {
+      lines: lines.slice(from, to),
+      services: services.filter((x) => x.image),
+    };
+  });
+}
+
 function ciJobs(path, provider) {
   const lines = (readSafe(path) ?? "").split(/\r?\n/);
   const job = (i, services, extra = []) => ({
@@ -377,93 +466,8 @@ function ciJobs(path, provider) {
         : job(j, imagesUnder(lines, child(lines, j, "services"))),
     );
   }
-  if (provider === "gitlab-ci") {
-    const top = lines.flatMap((l, i) =>
-      indentOf(l) === 0 && live(l) && keyOf(l) ? [i] : [],
-    );
-    const named = (n) => top.find((i) => keyOf(lines[i]) === n);
-    const dflt = named("default");
-    const global = imagesUnder(
-      lines,
-      dflt !== undefined ? child(lines, dflt, "services") : -1,
-    );
-    const fileWide = global.length
-      ? global
-      : imagesUnder(lines, named("services") ?? -1);
-    return top
-      .filter(
-        (i) =>
-          !GL_KEYWORDS.has(keyOf(lines[i])) && !keyOf(lines[i]).startsWith("."),
-      )
-      .map((i) => {
-        const ext = child(lines, i, "extends");
-        const names =
-          ext === -1
-            ? []
-            : [
-                valueOf(lines[ext]),
-                ...children(lines, ext).map((k) =>
-                  lines[k].replace(/^\s*-\s+/, ""),
-                ),
-              ]
-                .flatMap((v) => v.replace(/^\[|\]$/g, "").split(","))
-                .map((v) => v.trim().replace(/^(["'])(.*)\1$/, "$2"))
-                .filter(Boolean);
-        const templates = names.map(named).filter((t) => t !== undefined);
-        const own = imagesUnder(lines, child(lines, i, "services"));
-        const inherited =
-          templates
-            .map((t) => imagesUnder(lines, child(lines, t, "services")))
-            .findLast((x) => x.length) ?? [];
-        const extra = templates.flatMap((t) =>
-          lines.slice(t, blockEnd(lines, t)),
-        );
-        return job(
-          i,
-          own.length ? own : inherited.length ? inherited : fileWide,
-          extra,
-        );
-      });
-  }
-  if (provider === "azure-pipelines") {
-    const res = topKey(lines, "resources");
-    const list = res === -1 ? -1 : child(lines, res, "containers");
-    const containers = new Map();
-    for (const k of list === -1 ? [] : children(lines, list)) {
-      if (keyOf(lines[k]) !== "container") continue;
-      const img = children(lines, k).find((x) => keyOf(lines[x]) === "image");
-      if (img !== undefined)
-        containers.set(valueOf(lines[k]), {
-          image: valueOf(lines[img]),
-          line: img,
-        });
-    }
-    const starts = lines.flatMap((l, i) =>
-      /^\s*-\s+(?:job|deployment)\s*:/.test(l) ? [i] : [],
-    );
-    const units = starts.length
-      ? starts.map((i) => [i, blockEnd(lines, i)])
-      : [[0, lines.length]];
-    return units.map(([from, to]) => {
-      const at = lines
-        .slice(from, to)
-        .findIndex((l) => keyOf(l) === "services" && !valueOf(l));
-      const services =
-        at === -1
-          ? []
-          : children(lines, from + at).map(
-              (k) =>
-                containers.get(valueOf(lines[k])) ?? {
-                  image: valueOf(lines[k]),
-                  line: k,
-                },
-            );
-      return {
-        lines: lines.slice(from, to),
-        services: services.filter((x) => x.image),
-      };
-    });
-  }
+  if (provider === "gitlab-ci") return gitlabCiJobs(lines, job);
+  if (provider === "azure-pipelines") return azurePipelineJobs(lines);
   return [];
 }
 
