@@ -83,6 +83,63 @@ function buildPhasesModel(rowsById) {
   });
 }
 
+
+function computeOverallTallies(checks, statuses, summary, summaryWithoutSkips, warn) {
+  const overallOf = (applySkips, counts, name) => {
+    const t = tally(checks, applySkips);
+    const mismatch = statuses.filter(
+      (s) => counts?.[s.key] != null && counts[s.key] !== t[s.key],
+    ).map((s) => `${s.key} ${counts[s.key]} → ${t[s.key]}`);
+    if (mismatch.length) {
+      warn(
+        `render-report: ${name} counts disagree with checks[]; using checks[] (${mismatch.join(", ")})`,
+      );
+    }
+    return t;
+  };
+  const overall = overallOf(true, summary, "summary");
+  const overallAll = overallOf(false, summaryWithoutSkips, "summary_without_skips");
+  return {
+    overall,
+    overallAll,
+    score: scoreOf(overall) ?? 0,
+    scoreAll: scoreOf(overallAll) ?? 0,
+  };
+}
+
+function formatRunTime(seconds) {
+  if (!Number.isFinite(seconds)) return null;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`;
+}
+
+function buildRunMeta(findings) {
+  const run = findings.run ?? null;
+  const engine =
+    run && findings.engine_commit ? findings.engine_commit.slice(0, 7) : null;
+  return [
+    run ? ["Model", run.model ?? "not recorded"] : null,
+    run && formatRunTime(run.duration_seconds)
+      ? ["Run time", formatRunTime(run.duration_seconds)]
+      : null,
+    engine ? ["Engine", engine] : null,
+  ].filter(Boolean);
+}
+
+function buildScopeMeta(scopeItems) {
+  return scopeItems.slice(1).map((item) => {
+    const eq = item.indexOf("=");
+    if (eq === -1) return { key: item, value: "" };
+    const v = item.slice(eq + 1).trim();
+    return {
+      key: item.slice(0, eq).trim(),
+      value: v === "true" ? "Yes" : v === "false" ? "No" : v,
+    };
+  });
+}
+
 export function buildHtml(findings, { warn = () => {} } = {}) {
   findings = normalizeFindings(findings);
 
@@ -226,26 +283,13 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
   // checks left out, like summary) and all checks (like summary_without_skips).
   // A summary that disagrees is reported on stderr, not in the HTML.
   const hasSkips = checks.some(isSkipped);
-  function overallOf(applySkips, counts, name) {
-    const t = tally(checks, applySkips);
-    const mismatch = STATUSES.filter(
-      (s) => counts?.[s.key] != null && counts[s.key] !== t[s.key],
-    ).map((s) => `${s.key} ${counts[s.key]} → ${t[s.key]}`);
-    if (mismatch.length) {
-      warn(
-        `render-report: ${name} counts disagree with checks[]; using checks[] (${mismatch.join(", ")})`,
-      );
-    }
-    return t;
-  }
-  const overall = overallOf(true, summary, "summary");
-  const overallAll = overallOf(
-    false,
+  const { overall, overallAll, score, scoreAll } = computeOverallTallies(
+    checks,
+    STATUSES,
+    summary,
     findings.summary_without_skips,
-    "summary_without_skips",
+    warn,
   );
-  const score = scoreOf(overall) ?? 0;
-  const scoreAll = scoreOf(overallAll) ?? 0;
 
   // Content for both views; one copy when nothing is skipped or they match.
   const views = (applied, all, tag = "span") =>
@@ -274,34 +318,10 @@ export function buildHtml(findings, { warn = () => {} } = {}) {
   // took and which engine wrote it, so two reports can be compared. Older
   // reports have no run block and show none of these rows, not even Engine,
   // although they may carry engine_commit.
-  function runTime(seconds) {
-    if (!Number.isFinite(seconds)) return null;
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    return h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`;
-  }
-  const run = findings.run ?? null;
-  const engine =
-    run && findings.engine_commit ? findings.engine_commit.slice(0, 7) : null;
-  const runMeta = [
-    run ? ["Model", run.model ?? "not recorded"] : null,
-    run && runTime(run.duration_seconds)
-      ? ["Run time", runTime(run.duration_seconds)]
-      : null,
-    engine ? ["Engine", engine] : null,
-  ].filter(Boolean);
+  const runMeta = buildRunMeta(findings);
   const scopeItems = findings.scope ?? [];
   const repoName = scopeItems[0] ?? "";
-  const scopeMeta = scopeItems.slice(1).map((item) => {
-    const eq = item.indexOf("=");
-    if (eq === -1) return { key: item, value: "" };
-    const v = item.slice(eq + 1).trim();
-    return {
-      key: item.slice(0, eq).trim(),
-      value: v === "true" ? "Yes" : v === "false" ? "No" : v,
-    };
-  });
+  const scopeMeta = buildScopeMeta(scopeItems);
 
   const { rowsById, unmapped } = groupCheckRows(checks, notEvaluated);
   const byNumber = (a, b) => Number(a.number) - Number(b.number);
