@@ -532,36 +532,50 @@ function extraStarts(lines, cli = new Set()) {
   return out;
 }
 
+function mergeExtraStarts(found, lines, cli) {
+  const seen = new Set(found.map((c) => `${c.line}:${c.command}`));
+  for (const c of extraStarts(lines, cli))
+    if (!seen.has(`${c.line}:${c.command}`)) found.push(c);
+  return found;
+}
+
+function resolveCommandCwd(to, home) {
+  if (!to) return home.startsWith("..") ? null : home;
+  const target = to.replace(/^["']|["']$/g, "");
+  if (OUTSIDE_CD_RE.test(target)) return null;
+  const cwd = posix.normalize(posix.join(home, target));
+  return cwd.startsWith("..") ? null : cwd;
+}
+
+function resolveCommandDir(c, to, home, ctx) {
+  let dir = c.elsewhere ? (to ? place(to, home, ctx) : null) : home;
+  const r = retarget(c.command);
+  if (r.to && dir != null) dir = place(r.to, dir, ctx);
+  return { dir, command: r.cmd };
+}
+
+function docCommandEntry(c, file, lines, home, ctx) {
+  const to = c.to ?? cdBefore(lines, c.line);
+  const { dir, command } = resolveCommandDir(c, to, home, ctx);
+  if (dir == null) return null;
+  return {
+    file,
+    line: c.line,
+    command,
+    dir,
+    cwd: resolveCommandCwd(to, home),
+  };
+}
+
 function docCommands(docs, ctx) {
   const out = [];
   for (const file of docs) {
     const text = readSafe(file) ?? "";
     const lines = text.split(/\r?\n/);
     const home = ctx.owner(file) ?? ".";
-    const found = extractCommands(text);
-    const seen = new Set(found.map((c) => `${c.line}:${c.command}`));
-    for (const c of extraStarts(lines, ctx.cli))
-      if (!seen.has(`${c.line}:${c.command}`)) found.push(c);
-    for (const c of found) {
-      let dir = home;
-      const to = c.to ?? cdBefore(lines, c.line);
-      const target = to?.replace(/^["']|["']$/g, "");
-      const cwd = !to
-        ? home
-        : OUTSIDE_CD_RE.test(target)
-          ? null
-          : posix.normalize(posix.join(home, target));
-      if (c.elsewhere) dir = to ? place(to, home, ctx) : null;
-      const r = retarget(c.command);
-      if (r.to && dir != null) dir = place(r.to, dir, ctx);
-      if (dir != null)
-        out.push({
-          file,
-          line: c.line,
-          command: r.cmd,
-          dir,
-          cwd: cwd == null || cwd.startsWith("..") ? null : cwd,
-        });
+    for (const c of mergeExtraStarts(extractCommands(text), lines, ctx.cli)) {
+      const entry = docCommandEntry(c, file, lines, home, ctx);
+      if (entry) out.push(entry);
     }
   }
   return out;
