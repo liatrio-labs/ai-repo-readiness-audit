@@ -99,6 +99,26 @@ const GLOB_RE = /[*?[\]{}]/;
 
 export class ConfigError extends Error {}
 
+function jsoncStringEnd(src, i) {
+  let j = i + 1;
+  while (j < src.length && src[j] !== '"' && src[j] !== "\n")
+    j += src[j] === "\\" ? 2 : 1;
+  return j + 1;
+}
+
+function jsoncCommentEnd(src, i) {
+  const block = src[i + 1] === "*";
+  let end = block ? src.indexOf("*/", i + 2) : src.indexOf("\n", i);
+  if (block && end === -1)
+    throw new SyntaxError(`unterminated /* comment at position ${i}`);
+  return end === -1 ? src.length : end + (block ? 2 : 0);
+}
+
+function scrubTrailingComma(out, comma) {
+  if (comma === -1) return out;
+  return out.slice(0, comma) + " " + out.slice(comma + 1);
+}
+
 export function parseJsonc(text) {
   const src = text.replace(/^\uFEFF/, "");
   let out = "";
@@ -106,25 +126,17 @@ export function parseJsonc(text) {
   for (let i = 0; i < src.length;) {
     const c = src[i];
     if (c === '"') {
-      let j = i + 1;
-      while (j < src.length && src[j] !== '"' && src[j] !== "\n")
-        j += src[j] === "\\" ? 2 : 1;
-      out += src.slice(i, j + 1);
-      i = j + 1;
+      const end = jsoncStringEnd(src, i);
+      out += src.slice(i, end);
+      i = end;
       comma = -1;
     } else if (c === "/" && (src[i + 1] === "/" || src[i + 1] === "*")) {
-      const block = src[i + 1] === "*";
-      let end = block ? src.indexOf("*/", i + 2) : src.indexOf("\n", i);
-      if (block && end === -1)
-        throw new SyntaxError(`unterminated /* comment at position ${i}`);
-      end = end === -1 ? src.length : end + (block ? 2 : 0);
+      const end = jsoncCommentEnd(src, i);
       out += src.slice(i, end).replace(/[^\n]/g, " ");
       i = end;
     } else {
-      if (c === "}" || c === "]") {
-        if (comma !== -1)
-          out = out.slice(0, comma) + " " + out.slice(comma + 1);
-      } else if (c === ",") {
+      if (c === "}" || c === "]") out = scrubTrailingComma(out, comma);
+      else if (c === ",") {
         comma = out.length;
         out += c;
         i++;
