@@ -141,6 +141,18 @@ Match the body to the blast radius. Reviewers should not re-read the same fact i
 - **Larger or check-logic PRs:** expand Testing (each outcome you covered) and Risk; put non-obvious follow-ups in Summary.
 - Prefer `n/a — …` over padding empty sections.
 
+#### Write for a reviewer, not a second design doc
+
+The PR body orients a human in about 30 seconds. The Files tab carries the detail. Prefer value and judgment calls over a guided tour of the diff.
+
+- **Why:** the problem and why this change is worth merging. Lead with usefulness / risk reduced — not implementation.
+- **Summary:** what landed and what's in/out of scope. Don't narrate file paths line-by-line, paste line numbers, or restate what the diff already shows. Point at a path or section name only when the reviewer would otherwise miss a non-obvious place to look.
+- **Net-new tools or dependencies:** if the PR introduces something the team may not know (a library, CLI, eval harness, service), strike that first in Summary: name it, link its docs or homepage, one sentence for what it is, and one for how we use it here (runtime vs dev-only, required vs opt-in). Don't make the reviewer open a search tab to start the review.
+- **Testing:** commands run and what they showed. Don't re-explain the design.
+- **Risk and rollback:** blast radius and how to undo.
+
+Don't force a second tab for orientation. If a sentence only helps someone who already has a file open at a specific line, put a review comment on that line in Files, or put it in durable docs — not in the PR body.
+
 **Too long** for a one-file docs tweak (restates the same story four ways, plus unused sections):
 
 ```markdown
@@ -192,6 +204,55 @@ Use `./CONTRIBUTING.md` so the reference detector still counts it.
 ## Risk and rollback
 
 Docs no longer auto-load into agent context. Revert this commit to roll back.
+```
+
+**Too long** for a PR that adds a net-new tool (line-number tour, assumes the tool is known, restates format rules three times):
+
+```markdown
+## Why
+npm test covers scripts but not model judgment…
+
+## Summary
+What's being tested (the prompt text the model gets):
+1. The check's rubric: references/checks.md, lines 125–129…
+2. How to score: SKILL.md Step 3 from line 133 through Step 4
+   lines 156–175. Line 171 holds the format rules…
+
+Changes:
+- Adds promptfoo evals in evals/…
+- Grades each answer as judgment and format…
+- A custom provider calls Claude through @anthropic-ai/sdk…
+(and so on — implementation walkthrough before value)
+```
+
+**Right-sized** for the same kind of change:
+
+```markdown
+## Why
+
+`npm test` covers what the scripts decide. Nothing covers what the model
+decides when it scores judgment checks. A rubric change can alter audit
+results with no test noticing.
+
+## Summary
+
+Introduces [Promptfoo](https://www.promptfoo.dev/) — an open-source
+framework for evaluating LLM prompts with fixtures and assertions (think:
+test runner, but for model outputs). New to this repo; used only as a
+dev-time harness under `evals/`, not during a normal audit.
+
+- First check covered: `skills-cover-org-knowledge` (7 cases).
+- Grades **judgment** (status/citation) and **format** (write-step rules).
+- Not wired into CI yet. Run with `npm run eval`.
+
+## Testing
+
+`npm run eval:repeat`: judgment 21/21, format 20/21.
+`npm test` and lint pass.
+
+## Risk and rollback
+
+No skill behavior change. Paid API only on `npm run eval`. Revert undoes it.
 ```
 
 ## Automated issue triage
