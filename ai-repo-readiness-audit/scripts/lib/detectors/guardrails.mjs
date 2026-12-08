@@ -1304,7 +1304,7 @@ export const DOC_RUN_PATTERNS = {
   run: /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:start|dev|serve|preview)\b|\bzig\s+build\s+run\b|\bcargo\s+run\b|\bgo\s+run\b|\bdocker[ -]compose\s+up\b|\bmake\s+(?:run|serve|start|dev)\b|spring-boot:run|\bbootRun\b|\bdotnet\s+run\b|\bflask\s+run\b|\buvicorn\s|\brails\s+s(?:erver)?\b|\bphx\.server\b|\bnode\s+dist\//,
 };
 
-export function detectSmokeSignals(ci, agentsName = null, paths = {}) {
+function collectSmokeTrackedFiles() {
   const playwright = [];
   const cypress = [];
   const dockerfiles = [];
@@ -1319,6 +1319,10 @@ export function detectSmokeSignals(ci, agentsName = null, paths = {}) {
     if (SMOKE_FILE_RE.test(name) && SMOKE_CODE_RE.test(name))
       smokeFiles.push(p);
   }
+  return { playwright, cypress, dockerfiles, compose, smokeFiles };
+}
+
+function collectSmokeHealthchecks(dockerfiles, compose) {
   const healthchecks = [];
   for (const p of dockerfiles.slice(0, SMOKE_LIMITS.dockerfiles)) {
     for (const n of matchingLines(readSafe(p), /^\s*HEALTHCHECK\s+(?!NONE)/i))
@@ -1328,18 +1332,42 @@ export function detectSmokeSignals(ci, agentsName = null, paths = {}) {
     for (const n of matchingLines(readSafe(p), /^\s+healthcheck\s*:/))
       healthchecks.push(`${p}:${n}`);
   }
+  return healthchecks;
+}
+
+function collectSmokeCiProbes(ci) {
   const ciProbes = [];
   for (const w of [...ci.workflows, ...ci.other_provider_files]) {
     for (const n of matchingLines(readSafe(w.path), CI_PROBE_RE))
       ciProbes.push(`${w.path}:${n}`);
   }
+  return ciProbes;
+}
+
+function playwrightConfigEntries(playwright) {
+  return playwright.slice(0, SMOKE_LIMITS.configs).map((path) => ({
+    path,
+    web_server: /\bwebServer\s*:/.test(readSafe(path) ?? ""),
+  }));
+}
+
+function smokeDocCommands(agentsName, paths) {
+  const hits = scanLines(
+    agentDocFiles(agentsName, { devOnly: true, paths }),
+    { smoke: DOC_RUN_PATTERNS.smoke },
+    3,
+  );
+  const at = (h) => ({ file: h.file, line: h.line, text: h.text });
+  return { smoke: hits.smoke.map(at) };
+}
+
+export function detectSmokeSignals(ci, agentsName = null, paths = {}) {
+  const { playwright, cypress, dockerfiles, compose, smokeFiles } =
+    collectSmokeTrackedFiles();
+  const healthchecks = collectSmokeHealthchecks(dockerfiles, compose);
+  const ciProbes = collectSmokeCiProbes(ci);
   return {
-    playwright_configs: playwright
-      .slice(0, SMOKE_LIMITS.configs)
-      .map((path) => ({
-        path,
-        web_server: /\bwebServer\s*:/.test(readSafe(path) ?? ""),
-      })),
+    playwright_configs: playwrightConfigEntries(playwright),
     cypress_configs: cypress.slice(0, SMOKE_LIMITS.configs),
     healthchecks: healthchecks.slice(0, SMOKE_LIMITS.sample),
     smoke_test_files: {
@@ -1347,15 +1375,7 @@ export function detectSmokeSignals(ci, agentsName = null, paths = {}) {
       sample: smokeFiles.slice(0, SMOKE_LIMITS.sample),
     },
     ci_probes: ciProbes.slice(0, SMOKE_LIMITS.sample),
-    doc_commands: (() => {
-      const hits = scanLines(
-        agentDocFiles(agentsName, { devOnly: true, paths }),
-        { smoke: DOC_RUN_PATTERNS.smoke },
-        3,
-      );
-      const at = (h) => ({ file: h.file, line: h.line, text: h.text });
-      return { smoke: hits.smoke.map(at) };
-    })(),
+    doc_commands: smokeDocCommands(agentsName, paths),
   };
 }
 
