@@ -54,6 +54,20 @@ function commentEndAt(text, i, slash, hash) {
   return -1;
 }
 
+function closesQuote(ch, quote) {
+  return ch === quote || (ch === "\n" && quote !== "`");
+}
+
+function stringDelimiter(ch) {
+  return ch === '"' || ch === "'" || ch === "`" ? ch : null;
+}
+
+function skipJsRegexAt(text, i, js) {
+  if (!js || text[i] !== "/") return -1;
+  const r = jsRegexLiteralEnd(text, i);
+  return r === -1 ? -1 : r - 1;
+}
+
 export function blankComments(text, path = "") {
   const ext = (path.match(/\.([^./\\]+)$/)?.[1] ?? "").toLowerCase();
   const hash = HASH_EXT.has(ext);
@@ -65,19 +79,15 @@ export function blankComments(text, path = "") {
     const ch = text[i];
     if (quote) {
       if (ch === "\\") i++;
-      else if (ch === quote || (ch === "\n" && quote !== "`")) quote = null;
+      else if (closesQuote(ch, quote)) quote = null;
       continue;
     }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
+    quote = stringDelimiter(ch);
+    if (quote) continue;
+    const regexTo = skipJsRegexAt(text, i, js);
+    if (regexTo !== -1) {
+      i = regexTo;
       continue;
-    }
-    if (js && ch === "/") {
-      const r = jsRegexLiteralEnd(text, i);
-      if (r !== -1) {
-        i = r - 1;
-        continue;
-      }
     }
     const end = commentEndAt(text, i, slash, hash);
     if (end === -1) continue;
