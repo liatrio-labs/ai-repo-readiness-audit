@@ -1,0 +1,23 @@
+description: Readiness skill prompt evals
+
+prompts:
+  - id: file://prompts/unit.mjs:unitPrompt
+    label: unit
+
+providers:
+  - id: file://providers/anthropic.mjs
+    label: sonnet-5-5
+    config:
+      model: claude-sonnet-5-5
+
+defaultTest:
+  assert:
+    - type: javascript
+      metric: judgment
+      value: file://lib/assert-changes.mjs:judgment
+    - type: javascript
+      metric: format
+      value: file://lib/assert-changes.mjs:format
+
+tests:
+  - file://cases/*.yaml

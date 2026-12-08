@@ -50,6 +50,7 @@ Do not run any of the following without explicit user confirmation:
 
 - Use `/ai-repo-readiness-audit` to run a fresh audit against any git repo.
 - Use the `edit-checks` skill (`.agents/skills/edit-checks/`) before adding, removing or rewording an `ai-repo-readiness-audit` check.
+- Use `npm run prompt-eval` (promptfoo, in `evals/`) to test the skill's prompts after changing `SKILL.md` or `references/checks.md`. It calls Claude and costs money, so ask first.
 - No MCP servers are configured for this repo.
 
 ## Long-form docs

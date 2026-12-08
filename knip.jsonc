@@ -10,11 +10,16 @@
     "ai-repo-readiness-audit/scripts/lib/checks/*.mjs",
     "tests/scripts/**/*.test.mjs",
     ".github/scripts/*.mjs",
+    "evals/*.mjs",
+    "evals/providers/*.mjs",
+    "evals/prompts/*.mjs",
+    "evals/lib/assert-*.mjs",
   ],
   "project": [
     "ai-repo-readiness-audit/scripts/**/*.mjs",
     "tests/scripts/**/*.mjs",
     ".github/scripts/**/*.mjs",
+    "evals/**/*.mjs",
   ],
   "exclude": [
     "exports",

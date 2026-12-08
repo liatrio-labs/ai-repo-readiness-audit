@@ -79,6 +79,16 @@ tasks:
     cmds:
       - npm test
 
+  prompt-eval:
+    desc: Run prompt evals once per case (calls Claude and costs money)
+    cmds:
+      - npm run prompt-eval -- {{.CLI_ARGS}}
+
+  prompt-eval:repeat:
+    desc: Run prompt evals 3 times per case (calls Claude and costs money)
+    cmds:
+      - npm run prompt-eval:repeat -- {{.CLI_ARGS}}
+
   complexity:
     desc: Run lizard cyclomatic complexity on ai-repo-readiness-audit/ (writes reports/complexity/)
     aliases: [lizard]

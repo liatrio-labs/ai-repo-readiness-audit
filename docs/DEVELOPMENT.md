@@ -7,7 +7,7 @@ Prerequisites:
 - Node.js 22 (see `.nvmrc`; matches CI) and npm
 - `git`
 - Optional: Python 3.12 and `pip`, to run the **Validate Agent Skill** check locally (see [Troubleshooting](#troubleshooting)), and for `task complexity`
-- Optional: [Task](https://taskfile.dev) (`go-task`), for `task format`, `task format:check`, `task lint:md`, `task lint`, `task test`, `task complexity`, `task duplication`, and `task coverage` (see [Format](#format), [Lint](#lint), [Test](#test), [Code complexity](#code-complexity), [Code duplication](#code-duplication), and [Coverage](#coverage))
+- Optional: [Task](https://taskfile.dev) (`go-task`), for `task format`, `task format:check`, `task lint:md`, `task lint`, `task test`, `task prompt-eval`, `task prompt-eval:repeat`, `task complexity`, `task duplication`, and `task coverage` (see [Format](#format), [Lint](#lint), [Test](#test), [Code complexity](#code-complexity), [Code duplication](#code-duplication), and [Coverage](#coverage))
 - Optional: `gh`, `glab` or `az`, signed in, to try `--online`
 
 Then:
@@ -96,6 +96,22 @@ task coverage
 ```
 
 Runs the same `node:test` suites as `npm test` with Node's built-in coverage reporter and writes `reports/coverage/coverage.txt` plus `reports/coverage/lcov.info`. Needs [Task](https://taskfile.dev) and Node.js 22. `reports/` is gitignored.
+
+## Prompt evals
+
+`npm test` covers what the scripts decide. What the skill's model decides (judgment checks, candidate Confirm steps and the docs judge) is tested with [promptfoo](https://www.promptfoo.dev) in `evals/`. Each case gives Claude Sonnet 5.5 the same input as a real audit, built from the shipped `SKILL.md` Step 3 and the check's rubric in `references/checks.md`, and plain JavaScript grades the answer twice: **judgment** (the expected status, citing what the case names) and **format** (Step 4's rules: short evidence and remediation, no check named by ID). No model grades answers.
+
+```bash
+npm run prompt-eval                                       # each case once
+npm run prompt-eval:repeat                                # each case 3 times; a case passes at 3 of 3
+npm run prompt-eval:repeat -- -o evals/results/run.html   # also save a browsable report
+```
+
+With Task: `task prompt-eval` and `task prompt-eval:repeat`, which pass extra arguments after `--` the same way. Both print judgment and format counts per case and exit `1` when anything fails. Results land in `evals/results/` (gitignored).
+
+- **Sign-in:** `ant auth login` (the Anthropic CLI), or export `ANTHROPIC_API_KEY`. Calls bill that Console organization, not a claude.ai plan.
+- **Cost:** about $0.01 a call. promptfoo caches each answer by its full prompt, each repeat apart, so a re-run pays only for cases whose prompt changed.
+- **Add a case:** an entry in `evals/cases/<check-id>.yaml` with `check`, `expect_status`, `expect_cite` (a regex the evidence must match) and `files`, the tiny repo inline (`untracked` and `flags` for `audit.mjs` are optional). The real `audit.mjs` writes the facts, so a detector change that breaks a case means the prompt needs updating.
 
 ## Run the audit script (development / testing)
 
