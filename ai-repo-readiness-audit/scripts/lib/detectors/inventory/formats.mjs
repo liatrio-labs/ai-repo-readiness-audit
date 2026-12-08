@@ -76,31 +76,68 @@ export function inlineField(raw, field) {
   return m ? tomlStrings(m[1]) : null;
 }
 
+function appendTomlTaskStrings(targets, name, strings) {
+  if (strings?.length)
+    targets[name] += (targets[name] ? "\n" : "") + strings.join("\n");
+}
+
+function mergeTomlTaskDeps(deps, name, strings) {
+  deps[name] = [...(deps[name] ?? []), ...strings];
+}
+
+function applyInlineTomlTask(
+  value,
+  name,
+  bodyFields,
+  depFields,
+  targets,
+  deps,
+) {
+  for (const f of bodyFields)
+    appendTomlTaskStrings(targets, name, inlineField(value, f));
+  for (const f of depFields) {
+    const d = inlineField(value, f);
+    if (d?.length) mergeTomlTaskDeps(deps, name, d);
+  }
+}
+
+function applyTomlTaskEntry(
+  path,
+  value,
+  prefix,
+  bodyFields,
+  depFields,
+  targets,
+  deps,
+) {
+  if (path.length <= prefix.length || !startsWithPath(path, prefix)) return;
+  const name = path[prefix.length];
+  const rest = path.slice(prefix.length + 1);
+  if (rest.length > 1) return;
+  if (!(name in targets)) targets[name] = "";
+  if (rest.length === 0) {
+    if (value.startsWith("{"))
+      applyInlineTomlTask(value, name, bodyFields, depFields, targets, deps);
+    else appendTomlTaskStrings(targets, name, tomlStrings(value));
+  } else if (bodyFields.includes(rest[0]))
+    appendTomlTaskStrings(targets, name, tomlStrings(value));
+  else if (depFields.includes(rest[0]))
+    mergeTomlTaskDeps(deps, name, tomlStrings(value));
+}
+
 export function tomlTasks(entries, prefix, bodyFields, depFields = []) {
   const targets = {};
   const deps = {};
-  for (const { path, value } of entries) {
-    if (path.length <= prefix.length || !startsWithPath(path, prefix)) continue;
-    const name = path[prefix.length];
-    const rest = path.slice(prefix.length + 1);
-    if (rest.length > 1) continue;
-    if (!(name in targets)) targets[name] = "";
-    const add = (strings) => {
-      if (strings?.length)
-        targets[name] += (targets[name] ? "\n" : "") + strings.join("\n");
-    };
-    if (rest.length === 0) {
-      if (value.startsWith("{")) {
-        for (const f of bodyFields) add(inlineField(value, f));
-        for (const f of depFields) {
-          const d = inlineField(value, f);
-          if (d?.length) deps[name] = [...(deps[name] ?? []), ...d];
-        }
-      } else add(tomlStrings(value));
-    } else if (bodyFields.includes(rest[0])) add(tomlStrings(value));
-    else if (depFields.includes(rest[0]))
-      deps[name] = [...(deps[name] ?? []), ...tomlStrings(value)];
-  }
+  for (const { path, value } of entries)
+    applyTomlTaskEntry(
+      path,
+      value,
+      prefix,
+      bodyFields,
+      depFields,
+      targets,
+      deps,
+    );
   return { targets, deps };
 }
 
