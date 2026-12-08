@@ -23,7 +23,7 @@ A skill package registry. The primary deliverables are installable Claude skills
 
 **Versions:** CI bumps `metadata.version` in every top-level SKILL.md on every merge to `main`, from the PR title's conventional-commit type (see `docs/DEVELOPMENT.md`, Releases). Don't change it in a PR unless you mean to set the next release by hand.
 
-**Docs:** Update `docs/ARCHITECTURE.md` when the system structure changes. Update `docs/DEVELOPMENT.md` when build/lint/test commands change.
+**Docs:** Update `docs/ARCHITECTURE.md` when the system structure changes. Update `docs/DEVELOPMENT.md` when build/lint/test commands change, and give each new one a `Taskfile.yml` target.
 
 **PRs:** Bodies follow `.github/pull_request_template.md` and stay proportional to the diff — see CONTRIBUTING.md, "Write the PR for the diff".
 
