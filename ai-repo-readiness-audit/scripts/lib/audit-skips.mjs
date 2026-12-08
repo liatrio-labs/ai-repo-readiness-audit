@@ -35,6 +35,18 @@ function findSkipRow(findings, checkId) {
   return { check };
 }
 
+function resolveSkipTarget(findings, id) {
+  if (typeof id !== "string" || !id.trim()) {
+    return { ok: false, error: "Check id is required", status: 400 };
+  }
+  const checkId = id.trim();
+  const found = findSkipRow(findings, checkId);
+  if (found.error) {
+    return { ok: false, error: found.error, status: found.status };
+  }
+  return { ok: true, checkId, check: found.check };
+}
+
 /**
  * Recompute summary status counts from checks[] after a skip mutation.
  * Preserves narrative and mode-specific coverage fields (evaluated, total,
@@ -70,21 +82,15 @@ export function refreshSummaryCounts(findings) {
  * @returns {{ ok: true, reason: string } | { ok: false, error: string, status: number }}
  */
 export function applySkip(findings, id, reason) {
-  if (typeof id !== "string" || !id.trim()) {
-    return { ok: false, error: "Check id is required", status: 400 };
-  }
-  const checkId = id.trim();
-  const found = findSkipRow(findings, checkId);
-  if (found.error) {
-    return { ok: false, error: found.error, status: found.status };
-  }
+  const target = resolveSkipTarget(findings, id);
+  if (!target.ok) return target;
   const trimmed = typeof reason === "string" ? reason.trim() : "";
   if (!trimmed) {
     return { ok: false, error: "A reason is required", status: 400 };
   }
   const clipped = clip(trimmed);
-  found.check.skip = { reason: clipped };
-  syncSkipsApplied(findings, checkId, true);
+  target.check.skip = { reason: clipped };
+  syncSkipsApplied(findings, target.checkId, true);
   refreshSummaryCounts(findings);
   return { ok: true, reason: clipped };
 }
@@ -95,16 +101,10 @@ export function applySkip(findings, id, reason) {
  * @returns {{ ok: true } | { ok: false, error: string, status: number }}
  */
 export function clearSkip(findings, id) {
-  if (typeof id !== "string" || !id.trim()) {
-    return { ok: false, error: "Check id is required", status: 400 };
-  }
-  const checkId = id.trim();
-  const found = findSkipRow(findings, checkId);
-  if (found.error) {
-    return { ok: false, error: found.error, status: found.status };
-  }
-  delete found.check.skip;
-  syncSkipsApplied(findings, checkId, false);
+  const target = resolveSkipTarget(findings, id);
+  if (!target.ok) return target;
+  delete target.check.skip;
+  syncSkipsApplied(findings, target.checkId, false);
   refreshSummaryCounts(findings);
   return { ok: true };
 }
