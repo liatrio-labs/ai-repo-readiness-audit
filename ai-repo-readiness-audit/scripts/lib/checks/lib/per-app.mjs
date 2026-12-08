@@ -333,77 +333,100 @@ export function headlessScore(app) {
 export const suiteText = (s) =>
   s.kind === "dir" ? `${s.path}/` : `${s.kind} ${s.path}`;
 
-export function e2eScore(app) {
-  const suites = app.e2e.suites;
-  if (!suites.length) {
-    const skills = app.e2e.skills ?? 0;
-    if (
-      !app.run?.entry_points?.length &&
-      !app.run?.start_commands?.length &&
-      !skills &&
-      !app.e2e.functions?.length
-    ) {
-      return {
-        ...verdict(
-          "N/A",
-          "Nothing runnable to test end to end (no entry point, start command, function manifest or skill package): a library or docs repo. Confirm the repo has no app to run.",
-        ),
-        confidence: "candidate",
-      };
-    }
-    const fail = verdict(
-      "Fail",
-      `No e2e/integration suite (e2e dirs, browser or device test tools, testcontainers, *IT/*E2ETest, pytest marker${skills ? ", or skill evals" : ""}).`,
-      skills
-        ? `Add evals for the ${skills} skill package${skills > 1 ? "s" : ""} (e.g. promptfoo or an evals/ suite) and run them in CI.`
-        : "Add an integration or end-to-end suite for the main user journeys and run it in CI.",
-    );
-    if (skills)
-      return {
-        ...fail,
-        confidence: "candidate",
-        evidence: `${fail.evidence} Confirm no skill evals exist under another name.`,
-      };
-    const unsure =
-      !app.run?.start_commands?.length &&
-      !app.e2e.functions?.length &&
-      app.run.entry_points.every((p) => UNSURE_E2E_ENTRY.test(p));
-    return unsure
-      ? {
-          ...fail,
-          confidence: "candidate",
-          evidence: `${fail.evidence} Confirm this stack has no e2e suite under its own convention.`,
-        }
-      : fail;
+function e2eNothingRunnable(app, skills) {
+  return (
+    !app.run?.entry_points?.length &&
+    !app.run?.start_commands?.length &&
+    !skills &&
+    !app.e2e.functions?.length
+  );
+}
+
+function e2eNoSuiteFail(skills) {
+  return verdict(
+    "Fail",
+    `No e2e/integration suite (e2e dirs, browser or device test tools, testcontainers, *IT/*E2ETest, pytest marker${skills ? ", or skill evals" : ""}).`,
+    skills
+      ? `Add evals for the ${skills} skill package${skills > 1 ? "s" : ""} (e.g. promptfoo or an evals/ suite) and run them in CI.`
+      : "Add an integration or end-to-end suite for the main user journeys and run it in CI.",
+  );
+}
+
+function e2eUnsureNoSuite(app) {
+  return (
+    !app.run?.start_commands?.length &&
+    !app.e2e.functions?.length &&
+    app.run.entry_points.every((p) => UNSURE_E2E_ENTRY.test(p))
+  );
+}
+
+function asE2eCandidate(v, note) {
+  return {
+    ...v,
+    confidence: "candidate",
+    evidence: `${v.evidence} ${note}`,
+  };
+}
+
+function e2eNoSuitesScore(app) {
+  const skills = app.e2e.skills ?? 0;
+  if (e2eNothingRunnable(app, skills)) {
+    return {
+      ...verdict(
+        "N/A",
+        "Nothing runnable to test end to end (no entry point, start command, function manifest or skill package): a library or docs repo. Confirm the repo has no app to run.",
+      ),
+      confidence: "candidate",
+    };
   }
-  const shapeOnly = (ss) =>
-    ss.length > 0 && ss.every((s) => s.kind === "evals dir");
-  const depOnly = (ss) => ss.length > 0 && ss.every((s) => s.no_e2e_files);
-  const confirm = (v, ss) =>
-    shapeOnly(ss)
-      ? {
-          ...v,
-          confidence: "candidate",
-          evidence: `${v.evidence} Confirm ${list(
-            ss.map((s) => s.path),
-            2,
-          )} holds agent or skill evals, not code or fixtures.`,
-        }
-      : depOnly(ss)
-        ? {
-            ...v,
-            confidence: "candidate",
-            evidence: `${v.evidence} No e2e test file found: confirm the suite exists and CI runs it.`,
-          }
-        : v;
+  const fail = e2eNoSuiteFail(skills);
+  if (skills)
+    return asE2eCandidate(
+      fail,
+      "Confirm no skill evals exist under another name.",
+    );
+  return e2eUnsureNoSuite(app)
+    ? asE2eCandidate(
+        fail,
+        "Confirm this stack has no e2e suite under its own convention.",
+      )
+    : fail;
+}
+
+function shapeOnly(ss) {
+  return ss.length > 0 && ss.every((s) => s.kind === "evals dir");
+}
+
+function depOnly(ss) {
+  return ss.length > 0 && ss.every((s) => s.no_e2e_files);
+}
+
+function confirmE2e(v, ss) {
+  if (shapeOnly(ss))
+    return asE2eCandidate(
+      v,
+      `Confirm ${list(
+        ss.map((s) => s.path),
+        2,
+      )} holds agent or skill evals, not code or fixtures.`,
+    );
+  if (depOnly(ss))
+    return asE2eCandidate(
+      v,
+      "No e2e test file found: confirm the suite exists and CI runs it.",
+    );
+  return v;
+}
+
+function e2eSuitesScore(suites) {
   const run =
     suites.find((s) => s.ci && !s.no_e2e_files) ?? suites.find((s) => s.ci);
   if (run)
-    return confirm(
+    return confirmE2e(
       verdict("Pass", `${suiteText(run)} runs in CI (${run.ci}).`),
       [run],
     );
-  return confirm(
+  return confirmE2e(
     verdict(
       "Partial",
       `${list(suites.map(suiteText), 2)}; no CI step runs them.`,
@@ -411,6 +434,12 @@ export function e2eScore(app) {
     ),
     suites,
   );
+}
+
+export function e2eScore(app) {
+  const suites = app.e2e.suites;
+  if (!suites.length) return e2eNoSuitesScore(app);
+  return e2eSuitesScore(suites);
 }
 
 export const threshold = (t) =>
