@@ -11,10 +11,10 @@
     "lint:js": "eslint .",
     "lint:knip": "knip",
     "test": "node --test \"tests/scripts/**/*.test.mjs\"",
-    "eval": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_FAILED_TEST_EXIT_CODE=0 promptfoo eval -c evals/promptfooconfig.yaml -o evals/results/latest.json",
-    "posteval": "node evals/summarize.mjs evals/results/latest.json",
-    "eval:repeat": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_FAILED_TEST_EXIT_CODE=0 promptfoo eval -c evals/promptfooconfig.yaml -o evals/results/latest.json --repeat 3",
-    "posteval:repeat": "node evals/summarize.mjs evals/results/latest.json"
+    "prompt-eval": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_FAILED_TEST_EXIT_CODE=0 promptfoo eval -c evals/promptfooconfig.yaml -o evals/results/latest.json",
+    "postprompt-eval": "node evals/summarize.mjs evals/results/latest.json",
+    "prompt-eval:repeat": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_FAILED_TEST_EXIT_CODE=0 promptfoo eval -c evals/promptfooconfig.yaml -o evals/results/latest.json --repeat 3",
+    "postprompt-eval:repeat": "node evals/summarize.mjs evals/results/latest.json"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

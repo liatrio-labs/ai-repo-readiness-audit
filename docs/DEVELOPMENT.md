@@ -102,9 +102,9 @@ Runs the same `node:test` suites as `npm test` with Node's built-in coverage rep
 `npm test` covers what the scripts decide. What the skill's model decides (judgment checks, candidate Confirm steps and the docs judge) is tested with [promptfoo](https://www.promptfoo.dev) in `evals/`. Each case gives Claude Sonnet 5.5 the same input as a real audit, built from the shipped `SKILL.md` Step 3 and the check's rubric in `references/checks.md`, and plain JavaScript grades the answer twice: **judgment** (the expected status, citing what the case names) and **format** (Step 4's rules: short evidence and remediation, no check named by ID). No model grades answers.
 
 ```bash
-npm run eval                                       # each case once
-npm run eval:repeat                                # each case 3 times; a case passes at 3 of 3
-npm run eval:repeat -- -o evals/results/run.html   # also save a browsable report
+npm run prompt-eval                                       # each case once
+npm run prompt-eval:repeat                                # each case 3 times; a case passes at 3 of 3
+npm run prompt-eval:repeat -- -o evals/results/run.html   # also save a browsable report
 ```
 
 With Task: `task prompt-eval` and `task prompt-eval:repeat`, which pass extra arguments after `--` the same way. Both print judgment and format counts per case and exit `1` when anything fails. Results land in `evals/results/` (gitignored).
