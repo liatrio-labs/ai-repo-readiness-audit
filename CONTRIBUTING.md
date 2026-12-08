@@ -206,55 +206,6 @@ Use `./CONTRIBUTING.md` so the reference detector still counts it.
 Docs no longer auto-load into agent context. Revert this commit to roll back.
 ```
 
-**Too long** for a PR that adds a net-new tool (line-number tour, assumes the tool is known, restates format rules three times):
-
-```markdown
-## Why
-npm test covers scripts but not model judgment…
-
-## Summary
-What's being tested (the prompt text the model gets):
-1. The check's rubric: references/checks.md, lines 125–129…
-2. How to score: SKILL.md Step 3 from line 133 through Step 4
-   lines 156–175. Line 171 holds the format rules…
-
-Changes:
-- Adds promptfoo evals in evals/…
-- Grades each answer as judgment and format…
-- A custom provider calls Claude through @anthropic-ai/sdk…
-(and so on — implementation walkthrough before value)
-```
-
-**Right-sized** for the same kind of change:
-
-```markdown
-## Why
-
-`npm test` covers what the scripts decide. Nothing covers what the model
-decides when it scores judgment checks. A rubric change can alter audit
-results with no test noticing.
-
-## Summary
-
-Introduces [Promptfoo](https://www.promptfoo.dev/) — an open-source
-framework for evaluating LLM prompts with fixtures and assertions (think:
-test runner, but for model outputs). New to this repo; used only as a
-dev-time harness under `evals/`, not during a normal audit.
-
-- First check covered: `skills-cover-org-knowledge` (7 cases).
-- Grades **judgment** (status/citation) and **format** (write-step rules).
-- Not wired into CI yet. Run with `npm run eval`.
-
-## Testing
-
-`npm run eval:repeat`: judgment 21/21, format 20/21.
-`npm test` and lint pass.
-
-## Risk and rollback
-
-No skill behavior change. Paid API only on `npm run eval`. Revert undoes it.
-```
-
 ## Automated issue triage
 
 This section is for maintainers, and for anyone running the workflow on a fork.
