@@ -1087,32 +1087,39 @@ function blockEnd(lines, start) {
   return i;
 }
 
+function blockHasAllowFailKey(lines, start, end) {
+  for (let k = start; k < end; k++)
+    if (ALLOW_FAIL_KEY_RE.test(lines[k])) return true;
+  return false;
+}
+
+function childKeysAllowFail(lines, start, end) {
+  let child = null;
+  for (let k = start; k < end; k++) {
+    if (blank(lines[k])) continue;
+    child ??= indentOf(lines[k]);
+    if (indentOf(lines[k]) === child && ALLOW_FAIL_KEY_RE.test(lines[k]))
+      return true;
+  }
+  return false;
+}
+
 export function allowedToFail(lines, idx) {
   if (ALLOW_FAIL_CMD_RE.test(lines[idx])) return true;
   let ind = indentOf(lines[idx]);
   let sawItem = /^\s*-\s/.test(lines[idx]);
-  if (sawItem) {
-    const end = blockEnd(lines, idx);
-    for (let k = idx; k < end; k++)
-      if (ALLOW_FAIL_KEY_RE.test(lines[k])) return true;
-  }
+  if (sawItem && blockHasAllowFailKey(lines, idx, blockEnd(lines, idx)))
+    return true;
   for (let j = idx - 1; j >= 0; j--) {
     if (blank(lines[j]) || indentOf(lines[j]) >= ind) continue;
     ind = indentOf(lines[j]);
     const end = blockEnd(lines, j);
     if (!sawItem && /^\s*-\s/.test(lines[j])) {
       sawItem = true;
-      for (let k = j; k < end; k++)
-        if (ALLOW_FAIL_KEY_RE.test(lines[k])) return true;
+      if (blockHasAllowFailKey(lines, j, end)) return true;
       continue;
     }
-    let child = null;
-    for (let k = j + 1; k < end; k++) {
-      if (blank(lines[k])) continue;
-      child ??= indentOf(lines[k]);
-      if (indentOf(lines[k]) === child && ALLOW_FAIL_KEY_RE.test(lines[k]))
-        return true;
-    }
+    if (childKeysAllowFail(lines, j + 1, end)) return true;
   }
   return false;
 }
