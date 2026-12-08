@@ -141,6 +141,18 @@ Match the body to the blast radius. Reviewers should not re-read the same fact i
 - **Larger or check-logic PRs:** expand Testing (each outcome you covered) and Risk; put non-obvious follow-ups in Summary.
 - Prefer `n/a — …` over padding empty sections.
 
+#### Write for a reviewer, not a second design doc
+
+The PR body orients a human in about 30 seconds. The Files tab carries the detail. Prefer value and judgment calls over a guided tour of the diff.
+
+- **Why:** the problem and why this change is worth merging. Lead with usefulness / risk reduced — not implementation.
+- **Summary:** what landed and what's in/out of scope. Don't narrate file paths line-by-line, paste line numbers, or restate what the diff already shows. Point at a path or section name only when the reviewer would otherwise miss a non-obvious place to look.
+- **Net-new tools or dependencies:** if the PR introduces something the team may not know (a library, CLI, eval harness, service), strike that first in Summary: name it, link its docs or homepage, one sentence for what it is, and one for how we use it here (runtime vs dev-only, required vs opt-in). Don't make the reviewer open a search tab to start the review.
+- **Testing:** commands run and what they showed. Don't re-explain the design.
+- **Risk and rollback:** blast radius and how to undo.
+
+Don't force a second tab for orientation. If a sentence only helps someone who already has a file open at a specific line, put a review comment on that line in Files, or put it in durable docs — not in the PR body.
+
 **Too long** for a one-file docs tweak (restates the same story four ways, plus unused sections):
 
 ```markdown

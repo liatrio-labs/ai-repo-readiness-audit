@@ -1,6 +1,8 @@
 <!-- Keep the body proportional to the diff. Small PRs: a few sentences
      per section. Prefer "n/a — …" over padding; don't restate the same
-     fact in Why, Summary, and Testing. -->
+     fact in Why, Summary, and Testing. Write for a ~30-second human scan:
+     value first; leave line-by-line tours to the Files tab. See
+     CONTRIBUTING.md, "Write the PR for the diff". -->
 
 ## Linked issue
 
@@ -10,16 +12,21 @@ Fixes #
 
 ## Why
 
-<!-- Problem / motivation. -->
+<!-- Problem / why this is worth merging. Lead with usefulness or risk
+     reduced — not implementation. -->
 
 ## Summary
 
-<!-- What this PR does. For tiny diffs, one or two sentences is enough. -->
+<!-- What landed and what's in/out of scope. For tiny diffs, one or two
+     sentences is enough. If you add a net-new tool or dependency: name +
+     docs link + one-line "what it is" + how we use it here (runtime vs
+     dev-only, required vs opt-in). -->
 
 ## Testing
 
-<!-- Commands run and what they showed. For a check change, note each
-     outcome you tested (Pass, Partial, Fail, N/A). -->
+<!-- Commands run and what they showed. Don't re-explain the design. For
+     a check change, note each outcome you tested (Pass, Partial, Fail,
+     N/A). -->
 
 ## Risk and rollback
 

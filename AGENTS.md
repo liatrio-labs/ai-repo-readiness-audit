@@ -25,7 +25,7 @@ A skill package registry. The primary deliverables are installable Claude skills
 
 **Docs:** Update `docs/ARCHITECTURE.md` when the system structure changes. Update `docs/DEVELOPMENT.md` when build/lint/test commands change, and give each new one a `Taskfile.yml` target.
 
-**PRs:** Bodies follow `.github/pull_request_template.md` and stay proportional to the diff — see CONTRIBUTING.md, "Write the PR for the diff".
+**PRs:** Bodies follow `.github/pull_request_template.md` and stay proportional to the diff. Write for a ~30-second human scan (value first; no line-number tours). Introduce net-new tools with a docs link and a one-line mental model — see CONTRIBUTING.md, "Write the PR for the diff".
 
 ## Coding standards
 
