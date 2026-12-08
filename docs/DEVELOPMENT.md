@@ -7,7 +7,7 @@ Prerequisites:
 - Node.js 22 (see `.nvmrc`; matches CI) and npm
 - `git`
 - Optional: Python 3.12 and `pip`, to run the **Validate Agent Skill** check locally (see [Troubleshooting](#troubleshooting)), and for `task complexity`
-- Optional: [Task](https://taskfile.dev) (`go-task`), for `task format`, `task format:check`, `task lint:md`, `task lint`, `task test`, `task complexity`, `task duplication`, and `task coverage` (see [Format](#format), [Lint](#lint), [Test](#test), [Code complexity](#code-complexity), [Code duplication](#code-duplication), and [Coverage](#coverage))
+- Optional: [Task](https://taskfile.dev) (`go-task`), for `task format`, `task format:check`, `task lint:md`, `task lint`, `task test`, `task eval`, `task eval:repeat`, `task complexity`, `task duplication`, and `task coverage` (see [Format](#format), [Lint](#lint), [Test](#test), [Code complexity](#code-complexity), [Code duplication](#code-duplication), and [Coverage](#coverage))
 - Optional: `gh`, `glab` or `az`, signed in, to try `--online`
 
 Then:
@@ -107,7 +107,7 @@ npm run eval:repeat                                # each case 3 times; a case p
 npm run eval:repeat -- -o evals/results/run.html   # also save a browsable report
 ```
 
-Both print judgment and format counts per case and exit `1` when anything fails. Results land in `evals/results/` (gitignored).
+With Task: `task eval` and `task eval:repeat`, which pass extra arguments after `--` the same way. Both print judgment and format counts per case and exit `1` when anything fails. Results land in `evals/results/` (gitignored).
 
 - **Sign-in:** `ant auth login` (the Anthropic CLI), or export `ANTHROPIC_API_KEY`. Calls bill that Console organization, not a claude.ai plan.
 - **Cost:** about $0.01 a call. promptfoo caches each answer by its full prompt, each repeat apart, so a re-run pays only for cases whose prompt changed.

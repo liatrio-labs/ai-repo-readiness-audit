@@ -33,7 +33,7 @@ Use Node.js 22 (see `.nvmrc`). Fork the repo, clone your fork, then install dev 
 script/setup
 ```
 
-This runs `npm ci`, which installs `markdownlint-cli2`, Prettier, ESLint, and knip and points git at the repo's pre-commit hook (via `core.hooksPath`). The scripts themselves have no runtime dependencies. Optional: install [Task](https://taskfile.dev) for `task format`, `task format:check`, `task lint:md`, `task lint`, `task test`, `task complexity`, `task duplication`, and `task coverage`.
+This runs `npm ci`, which installs `markdownlint-cli2`, Prettier, ESLint, and knip and points git at the repo's pre-commit hook (via `core.hooksPath`). The scripts themselves have no runtime dependencies. Optional: install [Task](https://taskfile.dev) for `task format`, `task format:check`, `task lint:md`, `task lint`, `task test`, `task eval`, `task eval:repeat`, `task complexity`, `task duplication`, and `task coverage`.
 
 ### Making changes
 
