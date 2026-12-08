@@ -911,60 +911,95 @@ function configuredCiFiles(paths) {
   return [...new Set(out)];
 }
 
-export function detectCiWorkflows({ ci } = {}) {
-  const workflows = [];
-  const otherProviders = [];
-  const entry = (path, provider, discovery) => ({
+function ciWorkflowEntry(path, provider, discovery) {
+  return {
     provider,
     path: toPosix(path),
     line_count: lineCount(path),
     tools: classifyTools(ciText(toPosix(path), provider)),
     discovery,
-  });
+  };
+}
 
-  if (!ci?.replace) {
-    const ghDir = ".github/workflows";
-    if (isDir(ghDir)) {
-      try {
-        for (const name of listDir(ghDir)) {
-          if (!/\.(ya?ml)$/i.test(name)) continue;
-          const file = `${ghDir}/${name}`;
-          if (isFile(file))
-            workflows.push(entry(file, "github-actions", "canonical"));
-        }
-      } catch {
-        /* ignore */
-      }
+function collectCanonicalGithubWorkflows() {
+  const workflows = [];
+  const ghDir = ".github/workflows";
+  if (!isDir(ghDir)) return workflows;
+  try {
+    for (const name of listDir(ghDir)) {
+      if (!/\.(ya?ml)$/i.test(name)) continue;
+      const file = `${ghDir}/${name}`;
+      if (isFile(file))
+        workflows.push(ciWorkflowEntry(file, "github-actions", "canonical"));
     }
-
-    for (const [path, provider] of CANONICAL_CI_PATHS) {
-      if (isFile(path)) otherProviders.push(entry(path, provider, "canonical"));
-    }
-
-    const canonicalPaths = [
-      ...workflows.map((w) => w.path),
-      ...otherProviders.map((w) => w.path),
-    ];
-    const discovered = discoverNonCanonicalCi(canonicalPaths);
-    const included = new Set(
-      [...workflows, ...otherProviders, ...discovered].flatMap((w) =>
-        ciIncludedFiles(w.path, w.provider),
-      ),
-    );
-    otherProviders.push(...discovered.filter((w) => !included.has(w.path)));
+  } catch {
+    /* ignore */
   }
+  return workflows;
+}
 
+function collectCanonicalOtherProviders() {
+  const otherProviders = [];
+  for (const [path, provider] of CANONICAL_CI_PATHS) {
+    if (isFile(path))
+      otherProviders.push(ciWorkflowEntry(path, provider, "canonical"));
+  }
+  return otherProviders;
+}
+
+function appendDiscoveredCi(workflows, otherProviders) {
+  const canonicalPaths = [
+    ...workflows.map((w) => w.path),
+    ...otherProviders.map((w) => w.path),
+  ];
+  const discovered = discoverNonCanonicalCi(canonicalPaths);
+  const included = new Set(
+    [...workflows, ...otherProviders, ...discovered].flatMap((w) =>
+      ciIncludedFiles(w.path, w.provider),
+    ),
+  );
+  otherProviders.push(...discovered.filter((w) => !included.has(w.path)));
+}
+
+function isGithubActionsWorkflowPath(path, provider) {
+  return (
+    provider === "github-actions" && /^\.github\/workflows\/[^/]+$/.test(path)
+  );
+}
+
+function appendConfiguredCiFiles(workflows, otherProviders, paths) {
   const seen = new Set([...workflows, ...otherProviders].map((w) => w.path));
-  for (const path of configuredCiFiles(ci?.paths ?? [])) {
+  for (const path of configuredCiFiles(paths)) {
     if (seen.has(path)) continue;
     const provider = configuredCiProvider(path, readSafe(path) ?? "");
-    const ghWorkflow =
-      provider === "github-actions" &&
-      /^\.github\/workflows\/[^/]+$/.test(path);
-    (ghWorkflow ? workflows : otherProviders).push(
-      entry(path, provider, "config"),
-    );
+    const bucket = isGithubActionsWorkflowPath(path, provider)
+      ? workflows
+      : otherProviders;
+    bucket.push(ciWorkflowEntry(path, provider, "config"));
   }
+}
+
+function ciDiscoveryCounts(all) {
+  return {
+    canonical: all.filter((w) => w.discovery === "canonical").length,
+    filename_pattern: all.filter((w) => w.discovery === "filename-pattern")
+      .length,
+    content_sniff: all.filter((w) => w.discovery === "content-sniff").length,
+    config: all.filter((w) => w.discovery === "config").length,
+  };
+}
+
+export function detectCiWorkflows({ ci } = {}) {
+  const workflows = [];
+  const otherProviders = [];
+
+  if (!ci?.replace) {
+    workflows.push(...collectCanonicalGithubWorkflows());
+    otherProviders.push(...collectCanonicalOtherProviders());
+    appendDiscoveredCi(workflows, otherProviders);
+  }
+
+  appendConfiguredCiFiles(workflows, otherProviders, ci?.paths ?? []);
 
   const all = [...workflows, ...otherProviders];
   return {
@@ -973,13 +1008,7 @@ export function detectCiWorkflows({ ci } = {}) {
     workflows,
     other_provider_files: otherProviders,
     tools: mergeTools(...all.map((w) => w.tools)),
-    discovery_counts: {
-      canonical: all.filter((w) => w.discovery === "canonical").length,
-      filename_pattern: all.filter((w) => w.discovery === "filename-pattern")
-        .length,
-      content_sniff: all.filter((w) => w.discovery === "content-sniff").length,
-      config: all.filter((w) => w.discovery === "config").length,
-    },
+    discovery_counts: ciDiscoveryCounts(all),
     remote_workflows: remoteWorkflowFacts(),
   };
 }
