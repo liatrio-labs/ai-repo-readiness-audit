@@ -1181,32 +1181,28 @@ function prodMarker(line, prodEnv) {
   return null;
 }
 
-export function dockerfileProdOnly(raw) {
-  if (DEV_STAGE_RE.test(raw)) return null;
-  const text = raw
+function dockerfileStages(raw) {
+  return raw
     .split(/\r?\n/)
     .filter((l) => !/^\s*#/.test(l))
     .join("\n")
-    .replace(/\\\r?\n/g, " ");
-  const stages = text
+    .replace(/\\\r?\n/g, " ")
     .split(/^(?=\s*FROM\s)/im)
     .filter((st) => /^\s*FROM\s/i.test(st));
-  if (!stages.length) return null;
-  const image =
-    stages[stages.length - 1].match(new RegExp(FROM_IMAGE, "i"))?.[1] ?? null;
+}
+
+function finalStageCopyFromOnly(stages) {
+  if (stages.length <= 1) return false;
   const last = stages[stages.length - 1];
   const copies = last.split(/\r?\n/).filter((l) => /^\s*(COPY|ADD)\s/i.test(l));
-  if (
-    stages.length > 1 &&
-    copies.length &&
+  return (
+    copies.length > 0 &&
     copies.every((l) => /--from[= ]/i.test(l)) &&
     !DEP_INSTALL_RE.test(last)
-  ) {
-    return {
-      image,
-      marker: "final stage only copies build output (COPY --from)",
-    };
-  }
+  );
+}
+
+function prodInstallMarkers(stages) {
   let marker = null;
   for (const stage of stages) {
     let prodEnv = false;
@@ -1218,6 +1214,22 @@ export function dockerfileProdOnly(raw) {
       marker ??= m;
     }
   }
+  return marker;
+}
+
+export function dockerfileProdOnly(raw) {
+  if (DEV_STAGE_RE.test(raw)) return null;
+  const stages = dockerfileStages(raw);
+  if (!stages.length) return null;
+  const image =
+    stages[stages.length - 1].match(new RegExp(FROM_IMAGE, "i"))?.[1] ?? null;
+  if (finalStageCopyFromOnly(stages)) {
+    return {
+      image,
+      marker: "final stage only copies build output (COPY --from)",
+    };
+  }
+  const marker = prodInstallMarkers(stages);
   return marker ? { image, marker } : null;
 }
 
