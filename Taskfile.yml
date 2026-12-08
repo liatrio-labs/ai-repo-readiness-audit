@@ -79,12 +79,12 @@ tasks:
     cmds:
       - npm test
 
-  eval:
+  prompt-eval:
     desc: Run prompt evals once per case (calls Claude and costs money)
     cmds:
       - npm run eval -- {{.CLI_ARGS}}
 
-  eval:repeat:
+  prompt-eval:repeat:
     desc: Run prompt evals 3 times per case (calls Claude and costs money)
     cmds:
       - npm run eval:repeat -- {{.CLI_ARGS}}
