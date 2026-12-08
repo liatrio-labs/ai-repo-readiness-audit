@@ -653,56 +653,63 @@ const SPEC_NAME_RE = /openapi|swagger|asyncapi|api|spec|schema|contract/i;
 const NOT_SPEC_RE =
   /^(package(-lock)?\.json|tsconfig[\w.-]*\.json|composer\.(json|lock)|pnpm-lock\.yaml|[\w.-]*\.lock)$/;
 
-function contracts(inventory, apps) {
-  const byApp = new Map(
-    apps.dirs.map((d) => [
-      d,
-      {
-        dir: d,
-        manifests: [],
-        api: new Set(),
-        db: new Set(),
-        api_contracts: [],
-        data_contracts: [],
-      },
-    ]),
+function emptyContractApp(d) {
+  return {
+    dir: d,
+    manifests: [],
+    api: new Set(),
+    db: new Set(),
+    api_contracts: [],
+    data_contracts: [],
+  };
+}
+
+function isSpecCandidatePath(p, name) {
+  return (
+    /\.(ya?ml|json)$/i.test(name) &&
+    !NOT_SPEC_RE.test(name) &&
+    !p.split("/").some((s) => s.startsWith("."))
   );
-  const migrationDirs = new Set();
-  const specCandidates = [];
-  for (const p of cleanFiles()) {
-    const app = byApp.get(apps.appOf(p));
-    const name = base(p);
-    if (ecoOf(name) && app.manifests.length < LIMITS.manifestsPerApp)
-      app.manifests.push(p);
-    const zone = segmentZone(p);
-    if (zone?.[1] === "migrations") {
-      if (!migrationDirs.has(zone[0])) {
-        migrationDirs.add(zone[0]);
-        app.data_contracts.push(`${zone[0]}/ (migrations)`);
-      }
-      continue;
+}
+
+function noteFileContracts(p, app, migrationDirs, specCandidates) {
+  const name = base(p);
+  if (ecoOf(name) && app.manifests.length < LIMITS.manifestsPerApp)
+    app.manifests.push(p);
+  const zone = segmentZone(p);
+  if (zone?.[1] === "migrations") {
+    if (!migrationDirs.has(zone[0])) {
+      migrationDirs.add(zone[0]);
+      app.data_contracts.push(`${zone[0]}/ (migrations)`);
     }
-    const data = DATA_CONTRACT_PATTERNS.find(([, re]) => re.test(p));
-    if (data) app.data_contracts.push(`${p} (${data[0]})`);
-    const api = API_CONTRACT_PATTERNS.find(([, re]) => re.test(p));
-    if (api) app.api_contracts.push(`${p} (${api[0]})`);
-    else if (
-      /\.(ya?ml|json)$/i.test(name) &&
-      !NOT_SPEC_RE.test(name) &&
-      !p.split("/").some((s) => s.startsWith("."))
-    )
-      specCandidates.push(p);
+    return;
   }
+  const data = DATA_CONTRACT_PATTERNS.find(([, re]) => re.test(p));
+  if (data) app.data_contracts.push(`${p} (${data[0]})`);
+  const api = API_CONTRACT_PATTERNS.find(([, re]) => re.test(p));
+  if (api) {
+    app.api_contracts.push(`${p} (${api[0]})`);
+    return;
+  }
+  if (isSpecCandidatePath(p, name)) specCandidates.push(p);
+}
+
+function selectSpecReads(specCandidates) {
   const named = specCandidates.filter((p) => SPEC_NAME_RE.test(base(p)));
-  const toRead = [
+  return [
     ...named,
     ...specCandidates.filter((p) => !SPEC_NAME_RE.test(base(p))),
   ].slice(0, LIMITS.specReads);
+}
+
+function applySpecContractReads(toRead, byApp, apps) {
   for (const p of toRead) {
-    const text = head(p);
-    const hit = SPEC_KEYS.find(([, re]) => re.test(text));
+    const hit = SPEC_KEYS.find(([, re]) => re.test(head(p)));
     if (hit) byApp.get(apps.appOf(p)).api_contracts.push(`${p} (${hit[0]})`);
   }
+}
+
+function applyManifestContractDeps(byApp) {
   for (const app of byApp.values()) {
     for (const m of app.manifests) {
       const deps = manifestDeps(m);
@@ -711,6 +718,9 @@ function contracts(inventory, apps) {
       for (const d of deps.spec) app.api_contracts.push(`${m} (${d})`);
     }
   }
+}
+
+function summarizeContracts(byApp, toRead, inventory) {
   const rows = [...byApp.values()];
   const others = rows.filter((a) => !a.api.size && !a.db.size);
   const sample = (arr) => arr.slice(0, LIMITS.sample);
@@ -733,6 +743,24 @@ function contracts(inventory, apps) {
     spec_files_read: toRead.length,
     apps_truncated: Boolean(inventory?.projects?.truncated),
   };
+}
+
+function contracts(inventory, apps) {
+  const byApp = new Map(apps.dirs.map((d) => [d, emptyContractApp(d)]));
+  const migrationDirs = new Set();
+  const specCandidates = [];
+  for (const p of cleanFiles()) {
+    noteFileContracts(
+      p,
+      byApp.get(apps.appOf(p)),
+      migrationDirs,
+      specCandidates,
+    );
+  }
+  const toRead = selectSpecReads(specCandidates);
+  applySpecContractReads(toRead, byApp, apps);
+  applyManifestContractDeps(byApp);
+  return summarizeContracts(byApp, toRead, inventory);
 }
 
 function readmeAgentsContributing(agentsName, docsEntry) {
