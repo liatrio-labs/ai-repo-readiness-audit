@@ -31,6 +31,16 @@ import {
   SETUP_SCRIPT_RE,
   detectBootstrap,
 } from "./detectors/bootstrap.mjs";
+import {
+  ENV_READ_RES,
+  IMAGE_SERVICE,
+  SERVICE_ENV,
+} from "./detectors/services.mjs";
+import {
+  BUILD_TARGET_RE,
+  isBuild,
+  signature,
+} from "./detectors/build-commands.mjs";
 
 const LIMITS = { sample: 10, files: 4000, bytes: 300_000, docs: 60 };
 
@@ -524,22 +534,6 @@ function runPath(facts, startCommands = [], library = false) {
 
 const CODE_EXT_RE =
   /\.(m?[jt]sx?|c[jt]s|py|go|java|kt|kts|scala|groovy|rb|rs|cs|fs|php|exs?|swift)$/i;
-export const ENV_READ_RES = [
-  /\bprocess\.env\.([A-Za-z_]\w*)/g,
-  /\bprocess\.env\[\s*["'`]([A-Za-z_]\w*)["'`]\s*\]/g,
-  /\bimport\.meta\.env\.([A-Za-z_]\w*)/g,
-  /\bDeno\.env\.get\(\s*["']([A-Za-z_]\w*)["']/g,
-  /\bos\.environ(?:\.get)?\s*[[(]\s*["']([A-Za-z_]\w*)["']/g,
-  /\bos\.getenv\(\s*["']([A-Za-z_]\w*)["']/g,
-  /\bos\.(?:Getenv|LookupEnv)\(\s*"([A-Za-z_]\w*)"/g,
-  /\bSystem\.getenv\(\s*"([A-Za-z_]\w*)"/g,
-  /\bENV(?:\.fetch\(|\[)\s*["']([A-Za-z_]\w*)["']/g,
-  /\b(?:std::)?env::var(?:_os)?\(\s*"([A-Za-z_]\w*)"/g,
-  /\benv!\(\s*"([A-Za-z_]\w*)"/g,
-  /\bEnvironment\.GetEnvironmentVariable\(\s*"([A-Za-z_]\w*)"/g,
-  /(?<![.\w])getenv\(\s*['"]([A-Za-z_]\w*)['"]/g,
-  /\$_ENV\[\s*['"]([A-Za-z_]\w*)['"]/g,
-];
 const STANDARD_VARS = new Set([
   "CI",
   "HOME",
@@ -1297,23 +1291,6 @@ const SERVICE_DEPS = {
     /^(amqplib|amqp|amqp-connection-manager|pika|aio-pika|github\.com\/(streadway\/amqp|rabbitmq\/amqp091-go)|amqp-client|bunny|rabbitmq\.client)$/i,
   sql: /^(sqlalchemy|sequelize|typeorm|knex|prisma|@prisma\/client)$/i,
 };
-export const SERVICE_ENV = [
-  [/^DATABASE_URL$/, "sql"],
-  [/^(POSTGRES_\w+|PG(HOST|USER|PASSWORD|DATABASE|PORT))$/, "postgres"],
-  [/^MYSQL_\w+$/, "mysql"],
-  [/^REDIS_\w+$/, "redis"],
-  [/^MONGO(DB)?_\w+$/, "mongodb"],
-  [/^KAFKA_\w+$/, "kafka"],
-  [/^(AMQP|RABBITMQ)_\w+$/, "rabbitmq"],
-];
-export const IMAGE_SERVICE = [
-  [/(^|\/)(postgres|postgis|pgvector|timescaledb)/, "postgres"],
-  [/(^|\/)(mysql|mariadb)/, "mysql"],
-  [/(^|\/)(redis|valkey)/, "redis"],
-  [/(^|\/)mongo/, "mongodb"],
-  [/(^|\/)(kafka|cp-kafka|redpanda)/, "kafka"],
-  [/(^|\/)rabbitmq/, "rabbitmq"],
-];
 const COMPOSE_RE = /^(docker-)?compose(\.[\w-]+)?\.ya?ml$/;
 const START_DOC_RE =
   /\b(docker|podman)[ -]compose\b.*\bup\b|\btilt\s+up\b|\bskaffold\s+(dev|run)\b|\blocalstack\s+start\b|\btestcontainers\b/i;
@@ -1413,63 +1390,6 @@ function serviceStandIns(facts, tracked, envNames) {
     start_docs: scan(START_DOC_RE, expandTaskRefs),
     mock_docs: scan(MOCK_DOC_RE),
   };
-}
-
-export const BUILD_TARGET_RE =
-  /^(build|compile|package|dist|bundle)([:_-]\w+)?$/i;
-const BUILD_TOOL_RE =
-  /^(cargo build|go build|zig build|swift build|dotnet (build|publish|pack)|(mvn|gradle)\b.*\b(package|install|verify|compile|build|assemble)\b|tsc\b|docker build|bazel build|cmake --build|mix compile|hatch build|poetry build|uv build|python -m build)/;
-const WRAPPERS = {
-  "./mvnw": "mvn",
-  "./gradlew": "gradle",
-  mvnw: "mvn",
-  gradlew: "gradle",
-  python3: "python",
-};
-const SUBCOMMAND_TOOLS = new Set([
-  "cargo",
-  "go",
-  "zig",
-  "swift",
-  "dotnet",
-  "mvn",
-  "gradle",
-  "docker",
-  "bazel",
-  "cmake",
-  "mix",
-  "hatch",
-  "poetry",
-  "uv",
-  "python",
-  "deno",
-]);
-
-const normalize = (cmd) =>
-  cmd
-    .trim()
-    .split(/\s+/)
-    .map((w, i) => (i === 0 ? (WRAPPERS[w] ?? w) : w))
-    .join(" ");
-
-function signature(cmd) {
-  const norm = normalize(cmd);
-  const targets = requiredTargets(norm);
-  if (targets.length)
-    return targets.map(([r, n]) => `${r}:${n ?? ""}`).join(",");
-  const [tool, ...rest] = norm.split(" ");
-  const sub = SUBCOMMAND_TOOLS.has(tool)
-    ? rest.find((w) => !w.startsWith("-") && !w.includes("="))
-    : null;
-  return sub ? `${tool} ${sub}` : tool;
-}
-
-export function isBuild(cmd) {
-  const norm = normalize(cmd);
-  const targets = requiredTargets(norm);
-  return targets.length
-    ? targets.some(([, n]) => n && BUILD_TARGET_RE.test(n))
-    : BUILD_TOOL_RE.test(norm);
 }
 
 function ciCommands({ path, provider }) {

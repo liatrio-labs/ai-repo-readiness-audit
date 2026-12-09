@@ -28,7 +28,7 @@ import {
 } from "./detectors/markdown.mjs";
 import { ciText, isFile, readSafe, trackedFiles } from "./detectors/utils.mjs";
 import { currentContext } from "./runtime/context.mjs";
-import { BUILD_TARGET_RE, isBuild } from "./foundations.mjs";
+import { BUILD_TARGET_RE, isBuild } from "./detectors/build-commands.mjs";
 import { detectServerFrameworks } from "./handoff.mjs";
 import { OPT_OUT_TARGET, headlessFacts } from "./headless.mjs";
 

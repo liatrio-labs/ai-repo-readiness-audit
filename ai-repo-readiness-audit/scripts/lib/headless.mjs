@@ -11,7 +11,11 @@ import { currentContext } from "./runtime/context.mjs";
 import { blankComments } from "./detectors/comments.mjs";
 import { loginsIn } from "./detectors/logins.mjs";
 import { requiredTargets } from "./detectors/docs.mjs";
-import { ENV_READ_RES, IMAGE_SERVICE, SERVICE_ENV } from "./foundations.mjs";
+import {
+  ENV_READ_RES,
+  IMAGE_SERVICE,
+  SERVICE_ENV,
+} from "./detectors/services.mjs";
 
 const LIMIT = { commands: 5, needs: 3, setup: 5, env: 3, window: 20 };
 const SKIP_PATH =
