@@ -31,12 +31,10 @@ import {
   SETUP_SCRIPT_RE,
   detectBootstrap,
 } from "./detectors/bootstrap.mjs";
+import { base, dirOf, inDir } from "./detectors/inventory/paths.mjs";
 
 const LIMITS = { sample: 10, files: 4000, bytes: 300_000, docs: 60 };
 
-const base = (p) => p.slice(p.lastIndexOf("/") + 1);
-const dirOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
-const inDir = (dir, name) => (dir === "." ? name : `${dir}/${name}`);
 function ancestors(dir) {
   const out = [dir];
   while (dir !== ".") out.push((dir = dirOf(dir)));
