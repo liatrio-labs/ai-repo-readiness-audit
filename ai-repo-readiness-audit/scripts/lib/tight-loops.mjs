@@ -15,8 +15,11 @@ import {
 import {
   DOTNET_PROJECT_RE,
   TEST_PROJECT_SUFFIX_RE,
+  base,
+  dirOf,
   dotnetProjectName,
   dotnetTestProject,
+  inDir,
   testFileEcosystem,
 } from "./detectors/inventory.mjs";
 import { testOverlapFacts } from "./detectors/test-overlap.mjs";
@@ -34,9 +37,6 @@ import { OPT_OUT_TARGET, headlessFacts } from "./headless.mjs";
 
 const LIMIT = { apps: 50, samples: 5 };
 
-const base = (p) => p.slice(p.lastIndexOf("/") + 1);
-const dirOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
-const inDir = (dir, name) => (dir === "." ? name : `${dir}/${name}`);
 const under = (p, dir) => dir === "." || p === dir || p.startsWith(dir + "/");
 const rel = (p, dir) => (dir === "." ? p : p.slice(dir.length + 1));
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;

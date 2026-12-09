@@ -6,6 +6,8 @@ import {
   LANGUAGE_BY_EXT,
   MARKUP,
   VENDORED,
+  base,
+  dirOf,
   testFileEcosystem,
   underAny,
 } from "./detectors/inventory.mjs";
@@ -38,8 +40,6 @@ const LIMITS = {
 };
 const OVERSIZED_LINES = 1000;
 
-const base = (p) => p.slice(p.lastIndexOf("/") + 1);
-const dirOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
 const under = (p, dir) => dir === "." || p === dir || p.startsWith(`${dir}/`);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const tokenRe = (name) =>

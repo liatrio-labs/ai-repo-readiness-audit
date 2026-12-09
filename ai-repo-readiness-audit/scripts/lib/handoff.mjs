@@ -3,6 +3,7 @@ import { isArmOutput, readSafe, trackedFiles } from "./detectors/utils.mjs";
 import { isEngineCopy } from "./detectors/not-source.mjs";
 import { labelLines, outsideCodeBlocks } from "./detectors/markdown.mjs";
 import { extractTriggers } from "./detectors/security.mjs";
+import { base, dirOf } from "./detectors/inventory/paths.mjs";
 
 const LIMITS = {
   sample: 5,
@@ -21,8 +22,6 @@ const TEST_FILE_RE =
 const SOURCE_RE =
   /\.(m?[jt]sx?|cjs|py|go|rs|java|kt|scala|cs|fs|rb|php|exs?)$/i;
 
-const base = (p) => p.slice(p.lastIndexOf("/") + 1);
-const dirOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
 const depth = (p) => p.split("/").length;
 const readSmall = (p) => {
   const t = readSafe(p);
