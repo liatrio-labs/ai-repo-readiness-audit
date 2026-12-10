@@ -68,11 +68,18 @@ function buildRepo({ files, untracked }) {
   return root;
 }
 
+function flagArgs(flags) {
+  return Object.entries(flags).flatMap(([name, value]) => [
+    `--${name}`,
+    String(value),
+  ]);
+}
+
 function runAudit(root, flags) {
   const env = { ...process.env };
   delete env.CI;
   delete env.AI_READINESS_UNATTENDED;
-  execFileSync(process.execPath, [AUDIT, "--save", ...flags], {
+  execFileSync(process.execPath, [AUDIT, "--save", ...flagArgs(flags)], {
     cwd: root,
     stdio: "pipe",
     env,
@@ -82,7 +89,7 @@ function runAudit(root, flags) {
   );
 }
 
-export function auditFacts({ files = {}, untracked = {}, flags = [] }) {
+export function auditFacts({ files = {}, untracked = {}, flags = {} }) {
   const key = createHash("sha256")
     .update(JSON.stringify({ files, untracked, flags, scanner: scannerHash() }))
     .digest("hex");

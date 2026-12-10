@@ -1,0 +1,76 @@
+- description: CodeRabbit reviews PRs
+  vars:
+    check: ai-code-review
+    expect_status: Pass
+    expect_cite: coderabbit
+    files:
+      package.json: &node-package |
+        {
+          "name": "storefront",
+          "version": "1.2.0",
+          "scripts": { "test": "vitest run" }
+        }
+      .coderabbit.yaml: &coderabbit |
+        reviews:
+          profile: chill
+          auto_review:
+            enabled: true
+
+- description: A Claude Code review workflow
+  vars:
+    check: ai-code-review
+    expect_status: Pass
+    expect_cite: claude
+    files:
+      package.json: *node-package
+      .github/workflows/claude-review.yml: &claude-review |
+        name: Claude review
+        on: pull_request
+        jobs:
+          review:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+              - uses: anthropics/claude-code-action@v1
+                with:
+                  prompt: Review this pull request and comment on problems.
+
+- description: No AI review anywhere
+  vars:
+    check: ai-code-review
+    expect_status: Fail
+    expect_cite: "configured|no ai review|not configured|none"
+    files:
+      package.json: *node-package
+      .github/workflows/ci.yml: &ci-only |
+        name: CI
+        on: pull_request
+        jobs:
+          test:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+              - run: npm ci
+              - run: npm test
+
+- description: "Edge case: AI review runs only on labeled PRs"
+  vars:
+    check: ai-code-review
+    expect_status: Pass
+    expect_cite: "ai-review|openai|codex"
+    files:
+      package.json: *node-package
+      .github/workflows/ai-review.yml: |
+        name: AI review
+        on:
+          pull_request:
+            types: [labeled]
+        jobs:
+          review:
+            if: github.event.label.name == 'ai-review'
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+              - uses: openai/codex-action@v1
+                with:
+                  prompt: Review this pull request and post comments.

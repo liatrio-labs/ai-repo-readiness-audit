@@ -63,6 +63,34 @@ test("the facts slice keeps only the keys a rubric names, without repeating a pa
   );
 });
 
+const factsOf = (message) =>
+  JSON.parse(message.content.match(/```json\n([\s\S]*?)\n```/)[1]);
+
+test("the facts slice adds the facts a check's scorer reads and the answers that gate it", () => {
+  const [, review] = unitPrompt({
+    vars: {
+      check: "independent-ai-review",
+      files: { ".coderabbit.yaml": "reviews:\n  profile: chill\n" },
+    },
+  });
+  assert.deepEqual(factsOf(review), {
+    answers: { ai_review_model: null, ai_review: null },
+    code_review: {
+      ai_review_inferred: {
+        configured: true,
+        model_separation: "different",
+        model_evidence: "coderabbit (.coderabbit.yaml)",
+        needs_user_confirmation: false,
+      },
+    },
+  });
+
+  const [, scoping] = unitPrompt({
+    vars: { check: "monorepo-skill-scoping", flags: { monorepo: "no" } },
+  });
+  assert.equal(factsOf(scoping).answers.monorepo, "no");
+});
+
 const vars = {
   check: "skills-cover-org-knowledge",
   expect_status: "Partial",

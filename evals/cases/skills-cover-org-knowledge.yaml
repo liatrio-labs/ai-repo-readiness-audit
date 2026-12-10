@@ -169,3 +169,50 @@
         Release best practices: tag main with `make release`.
         Rollback best practices: `make rollback` within 15 min.
       .agents/skills/brainstorming/SKILL.md: *brainstorming-skill
+
+- description: "Edge case: general advice with a few repo-specific lines"
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: Pass
+    expect_cite: typescript-conventions
+    files:
+      package.json: *node-package
+      .agents/skills/typescript-conventions/SKILL.md: |
+        ---
+        name: typescript-conventions
+        description: Use when writing TypeScript in this repo.
+        ---
+
+        # TypeScript conventions
+
+        Prefer `type` over `interface` unless you need declaration merging.
+        Avoid `any`; reach for `unknown` and narrow it.
+        Keep functions small and name them after what they return.
+        Call the API only through `fetchJson` in `src/api/client.ts`; it adds auth and retries.
+        Money is integer cents everywhere (`priceCents`), never floats.
+      .agents/skills/brainstorming/SKILL.md: *brainstorming-skill
+
+- description: "Edge case: a third-party framework skill the repo uses"
+  vars:
+    check: skills-cover-org-knowledge
+    expect_status: Pass
+    expect_cite: next
+    files:
+      package.json: |
+        {
+          "name": "storefront",
+          "version": "1.2.0",
+          "dependencies": { "next": "^15.1.0", "react": "^19.0.0" }
+        }
+      .agents/skills/next-best-practices/SKILL.md: |
+        ---
+        name: next-best-practices
+        description: Use when building with Next.js. App Router, server components, caching and data fetching.
+        ---
+
+        # Next.js
+
+        Default to server components; add "use client" only for interactivity.
+        Fetch data in server components and pass it down as props.
+        Set `revalidate` on fetches instead of disabling the cache.
+      .agents/skills/brainstorming/SKILL.md: *brainstorming-skill

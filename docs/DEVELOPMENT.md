@@ -111,7 +111,7 @@ With Task: `task prompt-eval` and `task prompt-eval:repeat`, which pass extra ar
 
 - **Sign-in:** `ant auth login` (the Anthropic CLI), or export `ANTHROPIC_API_KEY`. Calls bill that Console organization, not a claude.ai plan.
 - **Cost:** about $0.01 a call. promptfoo caches each answer by its full prompt, each repeat apart, so a re-run pays only for cases whose prompt changed.
-- **Add a case:** an entry in `evals/cases/<check-id>.yaml` with `check`, `expect_status`, `expect_cite` (a regex the evidence must match) and `files`, the tiny repo inline (`untracked` and `flags` for `audit.mjs` are optional). The real `audit.mjs` writes the facts, so a detector change that breaks a case means the prompt needs updating.
+- **Add a case:** an entry in `evals/cases/<check-id>.yaml` with `check`, `expect_status`, `expect_cite` (a regex the evidence must match) and `files`, the tiny repo inline (optional: `untracked`, and `flags` as a map like `{ monorepo: "no" }`). The real `audit.mjs` writes the facts, so a detector change that breaks a case means the prompt needs updating.
 
 ## Run the audit script (development / testing)
 

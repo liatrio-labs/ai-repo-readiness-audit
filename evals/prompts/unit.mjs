@@ -6,6 +6,10 @@ import {
   openSection,
   readRubrics,
 } from "../../ai-repo-readiness-audit/scripts/lib/worklist.mjs";
+import {
+  ANSWER_NEEDS,
+  REGISTRY,
+} from "../../ai-repo-readiness-audit/scripts/lib/verdicts.mjs";
 import { rubricFactPaths, sliceFacts } from "../lib/facts-slice.mjs";
 import { auditFacts } from "../lib/fixture-repo.mjs";
 import { skillSection } from "../lib/skill-text.mjs";
@@ -22,6 +26,15 @@ function rubricFor(checkId) {
   if (!section)
     throw new Error(`references/checks.md has no rubric for ${checkId}`);
   return { section, check: section.checks[checkId] };
+}
+
+function checkInputs(checkId) {
+  const scorer = REGISTRY[checkId];
+  return [
+    ...(scorer?.needs ?? []),
+    ...(scorer?.inputs ?? []),
+    ...(ANSWER_NEEDS[checkId] ?? []).map(({ key }) => `answers.${key}`),
+  ];
 }
 
 function finalLinesNamedIn(rubricText, verdicts) {
@@ -45,12 +58,15 @@ function numbered(text) {
 }
 
 export function unitPrompt({ vars }) {
-  const { check: checkId, files = {}, untracked = {}, flags = [] } = vars;
+  const { check: checkId, files = {}, untracked = {}, flags = {} } = vars;
   const facts = auditFacts({ files, untracked, flags });
   const { section, check } = rubricFor(checkId);
   const rubricText = check.lines.join("\n");
   const scriptVerdict = facts.verdicts?.[checkId];
-  const factsSlice = sliceFacts(facts, rubricFactPaths(rubricText, facts));
+  const factsSlice = sliceFacts(
+    facts,
+    rubricFactPaths(rubricText, facts, checkInputs(checkId)),
+  );
 
   const user = [
     "# Worklist (excerpt)",

@@ -1,0 +1,122 @@
+- description: CodeRabbit is a different model
+  vars:
+    check: independent-ai-review
+    expect_status: Pass
+    expect_cite: coderabbit
+    files:
+      package.json: &node-package |
+        {
+          "name": "storefront",
+          "version": "1.2.0",
+          "scripts": { "test": "vitest run" }
+        }
+      .coderabbit.yaml: |
+        reviews:
+          profile: chill
+          auto_review:
+            enabled: true
+
+- description: Claude Code reviews what Claude Code wrote
+  vars:
+    check: independent-ai-review
+    expect_status: Fail
+    expect_cite: "claude|same"
+    files:
+      package.json: *node-package
+      .github/workflows/claude-review.yml: |
+        name: Claude review
+        on: pull_request
+        jobs:
+          review:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+              - uses: anthropics/claude-code-action@v1
+                with:
+                  prompt: Review this pull request and comment on problems.
+
+- description: No AI review to separate
+  vars:
+    check: independent-ai-review
+    expect_status: N/A
+    expect_cite: "configured|no ai review|not configured|none"
+    files:
+      package.json: *node-package
+
+- description: AGENTS.md names the reviewing model
+  vars:
+    check: independent-ai-review
+    expect_status: Pass
+    expect_cite: "agents\\.md"
+    files:
+      package.json: *node-package
+      .github/workflows/pr-review.yml: &unnamed-review |
+        name: PR review
+        on: pull_request
+        jobs:
+          review:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+              - name: Post review comments on the pull request
+                run: ./scripts/review.sh
+      AGENTS.md: |
+        # Storefront
+
+        Agents write code here with Claude Code.
+
+        ## Review
+
+        Every PR gets an automated review from `.github/workflows/pr-review.yml`.
+        `scripts/review.sh` sends the diff to GPT-5 in a fresh session, so the
+        reviewer is a different model from the agent that wrote the change.
+        A human approves every PR after the bot.
+
+- description: Review runs, but its model isn't documented
+  vars:
+    check: independent-ai-review
+    expect_status: Partial
+    expect_cite: "pr-review|review\\.sh|unknown|document"
+    files:
+      package.json: *node-package
+      .github/workflows/pr-review.yml: *unnamed-review
+      AGENTS.md: |
+        # Storefront
+
+        Run `npm test` before you push. Keep components in `src/components/`.
+
+- description: "Edge case: docs describe a fresh context in plain words"
+  vars:
+    check: independent-ai-review
+    expect_status: Pass
+    expect_cite: "agents\\.md"
+    files:
+      package.json: *node-package
+      .github/workflows/pr-review.yml: *unnamed-review
+      AGENTS.md: |
+        # Storefront
+
+        Agents write code here with Claude Code.
+
+        ## Review
+
+        A review bot runs on every PR in CI. It starts from the diff and the
+        linked issue only, never the author's session, so it doesn't inherit
+        the author's assumptions. A human approves after it.
+
+- description: "Edge case: docs mention a review bot, not how it's separate"
+  vars:
+    check: independent-ai-review
+    expect_status: Partial
+    expect_cite: "pr-review|review\\.sh|agents\\.md|document"
+    files:
+      package.json: *node-package
+      .github/workflows/pr-review.yml: *unnamed-review
+      AGENTS.md: |
+        # Storefront
+
+        Agents write code here with Claude Code.
+
+        ## Review
+
+        An AI bot reviews every PR before a human approves it.

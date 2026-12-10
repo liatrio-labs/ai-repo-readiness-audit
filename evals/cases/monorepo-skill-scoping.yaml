@@ -1,0 +1,201 @@
+- description: Not a monorepo
+  vars:
+    check: monorepo-skill-scoping
+    expect_status: N/A
+    expect_cite: monorepo
+    flags: { monorepo: "no" }
+    files:
+      package.json: |
+        {
+          "name": "storefront",
+          "version": "1.2.0",
+          "scripts": { "test": "vitest run" }
+        }
+      .agents/skills/storefront-components/SKILL.md: |
+        ---
+        name: storefront-components
+        description: Use when adding a React component to the storefront.
+        ---
+
+        Put components in `src/components/`, one folder each, with a story.
+
+- description: Each package skill has globs
+  vars:
+    check: monorepo-skill-scoping
+    expect_status: Pass
+    expect_cite: "glob|packages/"
+    flags: { monorepo: "packages/*" }
+    files:
+      package.json: &workspace-root |
+        {
+          "name": "acme",
+          "private": true,
+          "workspaces": ["packages/*"]
+        }
+      packages/web/package.json: &web-package |
+        {
+          "name": "@acme/web",
+          "dependencies": { "react": "^19.0.0" }
+        }
+      packages/api/package.json: &api-package |
+        {
+          "name": "@acme/api",
+          "dependencies": { "fastify": "^5.0.0" }
+        }
+      .agents/skills/web-components/SKILL.md: |
+        ---
+        name: web-components
+        description: Use when adding a React component to the web app.
+        globs: ["packages/web/**"]
+        ---
+
+        Put components in `packages/web/src/components/`, one folder each.
+      .agents/skills/api-routes/SKILL.md: |
+        ---
+        name: api-routes
+        description: Use when adding a Fastify route to the API.
+        globs: ["packages/api/**"]
+        ---
+
+        Register each route in `packages/api/src/routes/` with a JSON schema.
+
+- description: Per-package AGENTS.md names the skills
+  vars:
+    check: monorepo-skill-scoping
+    expect_status: Pass
+    expect_cite: "agents\\.md"
+    flags: { monorepo: "packages/*" }
+    files:
+      package.json: *workspace-root
+      packages/web/package.json: *web-package
+      packages/api/package.json: *api-package
+      AGENTS.md: |
+        # acme
+
+        npm workspaces: `packages/web` (React) and `packages/api` (Fastify).
+        Each package's AGENTS.md says which skills apply there.
+      packages/web/AGENTS.md: |
+        # web
+
+        Use the `web-components` skill here. The `api-routes` skill doesn't apply.
+      packages/api/AGENTS.md: |
+        # api
+
+        Use the `api-routes` skill here. The `web-components` skill doesn't apply.
+      .agents/skills/web-components/SKILL.md: &web-skill |
+        ---
+        name: web-components
+        description: Use when adding a React component to the web app.
+        ---
+
+        Put components in `packages/web/src/components/`, one folder each.
+      .agents/skills/api-routes/SKILL.md: &api-skill |
+        ---
+        name: api-routes
+        description: Use when adding a Fastify route to the API.
+        ---
+
+        Register each route in `packages/api/src/routes/` with a JSON schema.
+
+- description: One package skill is scoped, one isn't
+  vars:
+    check: monorepo-skill-scoping
+    expect_status: Partial
+    expect_cite: api-routes
+    flags: { monorepo: "packages/*" }
+    files:
+      package.json: *workspace-root
+      packages/web/package.json: *web-package
+      packages/api/package.json: *api-package
+      .agents/skills/web-components/SKILL.md: |
+        ---
+        name: web-components
+        description: Use when adding a React component to the web app.
+        globs: ["packages/web/**"]
+        ---
+
+        Put components in `packages/web/src/components/`, one folder each.
+      .agents/skills/api-routes/SKILL.md: *api-skill
+
+- description: No scoping; only an uncommitted skill has globs
+  vars:
+    check: monorepo-skill-scoping
+    expect_status: Fail
+    expect_cite: "web-components|api-routes|no scoping|none"
+    flags: { monorepo: "packages/*" }
+    files:
+      package.json: *workspace-root
+      packages/web/package.json: *web-package
+      packages/api/package.json: *api-package
+      .agents/skills/web-components/SKILL.md: *web-skill
+      .agents/skills/api-routes/SKILL.md: *api-skill
+    untracked:
+      .claude/skills/web-styles/SKILL.md: |
+        ---
+        name: web-styles
+        description: Use when styling the web app.
+        globs: ["packages/web/**"]
+        ---
+
+        Use the design tokens in `packages/web/src/tokens.css`.
+
+- description: "Edge case: package skills scoped, a general skill isn't"
+  vars:
+    check: monorepo-skill-scoping
+    expect_status: Pass
+    expect_cite: "glob|packages/"
+    flags: { monorepo: "packages/*" }
+    files:
+      package.json: *workspace-root
+      packages/web/package.json: *web-package
+      packages/api/package.json: *api-package
+      .agents/skills/web-components/SKILL.md: |
+        ---
+        name: web-components
+        description: Use when adding a React component to the web app.
+        globs: ["packages/web/**"]
+        ---
+
+        Put components in `packages/web/src/components/`, one folder each.
+      .agents/skills/api-routes/SKILL.md: |
+        ---
+        name: api-routes
+        description: Use when adding a Fastify route to the API.
+        globs: ["packages/api/**"]
+        ---
+
+        Register each route in `packages/api/src/routes/` with a JSON schema.
+      .agents/skills/brainstorming/SKILL.md: |
+        ---
+        name: brainstorming
+        description: Use before any creative work. Explores intent, requirements and options with the user before writing code.
+        ---
+
+        Ask one question at a time until the goal is clear.
+
+- description: "Edge case: one glob covers every package"
+  vars:
+    check: monorepo-skill-scoping
+    expect_status: Partial
+    expect_cite: "web-components|packages/\\*\\*"
+    flags: { monorepo: "packages/*" }
+    files:
+      package.json: *workspace-root
+      packages/web/package.json: *web-package
+      packages/api/package.json: *api-package
+      .agents/skills/web-components/SKILL.md: |
+        ---
+        name: web-components
+        description: Use when adding a React component to the web app.
+        globs: ["packages/**"]
+        ---
+
+        Put components in `packages/web/src/components/`, one folder each.
+      .agents/skills/api-routes/SKILL.md: |
+        ---
+        name: api-routes
+        description: Use when adding a Fastify route to the API.
+        globs: ["packages/api/**"]
+        ---
+
+        Register each route in `packages/api/src/routes/` with a JSON schema.

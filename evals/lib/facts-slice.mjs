@@ -4,9 +4,13 @@ function pathOf(token) {
   return token.replace(/\[\]/g, "").split(".");
 }
 
-export function rubricFactPaths(rubricText, facts) {
+export function rubricFactPaths(rubricText, facts, checkInputs = []) {
   const paths = [];
-  for (const [, token] of rubricText.matchAll(BACKTICKED)) {
+  const tokens = [
+    ...[...rubricText.matchAll(BACKTICKED)].map(([, token]) => token),
+    ...checkInputs,
+  ];
+  for (const token of tokens) {
     const path = pathOf(token);
     const [top] = path;
     if (top === "verdicts" || typeof facts[top] !== "object") continue;
