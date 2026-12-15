@@ -1,10 +1,10 @@
 import { ciText, expandTaskRefs, readSafe } from "./utils.mjs";
 import { isEngineCopy } from "./not-source.mjs";
 import { detectCiWorkflows } from "./guardrails.mjs";
+import { base } from "./inventory/paths.mjs";
 
 const LIMITS = { files: 2000, bytes: 300_000, sample: 10 };
 
-const base = (p) => p.slice(p.lastIndexOf("/") + 1);
 const SKIP_RE =
   /(^|\/)(node_modules|vendor|third_party|bower_components|dist|build|testdata|fixtures?|__fixtures__|__mocks__|examples?|tests?|__tests__|specs?|e2e|[\w-]*-tests)\//;
 

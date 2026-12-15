@@ -1,10 +1,8 @@
-import { testFileEcosystem } from "./inventory.mjs";
+import { base, dirOf, testFileEcosystem } from "./inventory.mjs";
 import { ciIncludedFiles, readSafe, trackedFiles } from "./utils.mjs";
 
 const SKIP_PATH =
   /(^|\/)(node_modules|vendor|third_party|bower_components|testdata|fixtures|__fixtures__|test-fixtures|src\/test\/resources)\//;
-const base = (p) => p.slice(p.lastIndexOf("/") + 1);
-const dirOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
 const within = (dir, p) => dir === "." || p === dir || p.startsWith(`${dir}/`);
 
 export const OVERLAP_TOOLS = [

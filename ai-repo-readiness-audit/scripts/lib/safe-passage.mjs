@@ -8,7 +8,7 @@ import {
   trackedFiles,
 } from "./detectors/utils.mjs";
 import { CLAUDE_SETTINGS_PATHS, parseJsonc } from "./detectors/mcp.mjs";
-import { detectProjects, tomlEntries } from "./detectors/inventory.mjs";
+import { base, detectProjects, tomlEntries } from "./detectors/inventory.mjs";
 import { agentDocFiles, scanLines } from "./detectors/ci-access.mjs";
 import { extractTriggers } from "./detectors/security.mjs";
 import { detectServerFrameworks } from "./handoff.mjs";
@@ -27,7 +27,6 @@ const TEST_PATH =
 const SKIP_READ =
   /\.(png|jpe?g|gif|bmp|ico|webp|avif|pdf|zip|gz|tgz|bz2|xz|7z|rar|jar|war|class|so|dylib|dll|exe|bin|o|a|wasm|woff2?|ttf|otf|eot|mp[34]|mov|webm|ogg|wav|psd|sqlite|db|parquet|pyc|lockb|min\.js|map)$|(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|go\.sum|Gemfile\.lock|composer\.lock|mix\.lock|packages\.lock\.json)$/i;
 
-const base = (p) => p.slice(p.lastIndexOf("/") + 1);
 const lineAt = (text, idx) => text.slice(0, idx).split("\n").length;
 const round = (n) => Math.round(n * 100) / 100;
 
