@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>promptfoo eval plan</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f6f6f4;
+    --surface-1: #ffffff;
+    --border: #e3e3e0;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --track: #eeeeec;
+    --accent-soft: #e8f1fc;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --critical: #dc3c3d;
+    --neutral: #9c9c9c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-0: #111111;
+      --surface-1: #191919;
+      --border: #2e2e2e;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --track: #262626;
+      --accent-soft: #15253a;
+      --neutral: #6f6f6f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--surface-0);
+    color: var(--text-primary);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); margin: 56px 0 16px; }
+  .lede { color: var(--text-secondary); margin: 0 0 28px; font-size: 17px; }
+  code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--track); padding: 1px 5px; border-radius: 4px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .tile b { display: block; font-size: 26px; letter-spacing: -0.02em; }
+  .tile span { color: var(--text-secondary); font-size: 13px; }
+
+  .roadmap { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 8px 20px; }
+  .phase { display: grid; grid-template-columns: 36px 1fr 64px 220px; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .phase:first-of-type { border-top: 0; }
+  .phase.current { background: var(--accent-soft); margin: 0 -20px; padding: 12px 20px; }
+  .num { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; border: 2px solid var(--series-1); color: var(--series-1); }
+  .phase.current .num { background: var(--series-1); color: #fff; }
+  .phase.done .num { background: var(--good); border-color: var(--good); color: #fff; }
+  .phase.done .name { color: var(--text-secondary); }
+  .name { font-weight: 600; }
+  .name small { display: block; font-weight: 400; color: var(--text-secondary); font-size: 13px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+  .tests { color: var(--text-secondary); font-size: 13px; text-align: right; }
+  .bar { display: flex; align-items: center; gap: 8px; }
+  .bar-track { flex: 1; height: 10px; }
+  .bar-fill { height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+  .bar-val { font-size: 13px; width: 84px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .roadmap-head { display: grid; grid-template-columns: 36px 1fr 64px 220px; gap: 14px; padding: 10px 0 4px; font-size: 12px; color: var(--text-secondary); }
+  .roadmap-head span:last-child { text-align: right; }
+  .note { font-size: 13px; color: var(--text-secondary); margin-top: 10px; }
+
+  .decisions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+
+  .flow { display: flex; align-items: stretch; gap: 0; }
+  .flow .step { flex: 1; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 14px; }
+  .flow .step b { display: block; margin-bottom: 4px; }
+  .flow .step ul { margin: 0; padding-left: 16px; color: var(--text-secondary); font-size: 13px; }
+  .flow .arrow { display: grid; place-items: center; width: 32px; color: var(--text-secondary); font-size: 20px; flex: none; }
+  .flow .step.model { background: var(--accent-soft); border-color: var(--series-1); }
+
+  .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .case { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .chip::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .chip.count { color: var(--text-secondary); font-weight: 500; }
+  .chip.count::before { display: none; }
+  .pass { --c: var(--good); }
+  .partial { --c: var(--warning); }
+  .fail { --c: var(--critical); }
+  .na { --c: var(--neutral); }
+  .done-when { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .done-when span { background: var(--surface-1); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+  .done-when span::before { content: "✓ "; color: var(--good); font-weight: 700; }
+  .done-when span.miss::before { content: "✗ "; color: var(--critical); }
+
+  .lists { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .lists ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 14px; }
+  .lists li { margin: 4px 0; }
+  .card.question { border-color: var(--series-1); }
+
+  #tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); font-size: 13px; padding: 6px 10px; border-radius: 6px; opacity: 0; transition: opacity .1s; white-space: nowrap; }
+
+  @media (max-width: 720px) {
+    .tiles, .decisions, .lists { grid-template-columns: 1fr 1fr; }
+    .lists { grid-template-columns: 1fr; }
+    .phase, .roadmap-head { grid-template-columns: 30px 1fr 120px; }
+    .phase .tests, .roadmap-head .h-tests { display: none; }
+    .flow { flex-direction: column; }
+    .flow .arrow { width: auto; height: 28px; transform: rotate(90deg); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>promptfoo evals: the plan</h1>
+  <p class="lede">Test the skill's model prompts, cheapest first. The first check is proven (PR #102); Phase 2 widens to three more.</p>
+
+  <div class="tiles">
+    <div class="tile"><b>132</b><span>tests across 7 phases</span></div>
+    <div class="tile"><b>≈ $17</b><span>for a full run, 3 times over</span></div>
+    <div class="tile"><b>Sonnet 5.5</b><span>the only model tested</span></div>
+    <div class="tile"><b>3 of 3</b><span>runs to pass a case</span></div>
+  </div>
+
+  <h2>The order</h2>
+  <div class="roadmap" id="roadmap">
+    <div class="roadmap-head"><span></span><span>Phase</span><span class="h-tests">Tests</span><span>Est. cost, 3 runs</span></div>
+  </div>
+  <p class="note">Costs are estimates: about $0.02 a unit call, $0.04 a docs judge call, $0.30 an agent run. Cached re-runs of unchanged prompts are free.</p>
+
+  <h2>Decisions</h2>
+  <div class="decisions">
+    <div class="card"><h3>Start with “skills cover org knowledge”</h3><p>One call per case, all four outcomes reachable, and it needs real judgment.</p></div>
+    <div class="card"><h3>Custom provider, not an API key</h3><p>The Anthropic SDK signs in on its own: your login locally, WIF in CI. No long-lived key.</p></div>
+    <div class="card"><h3>Test the rubric text the skill ships</h3><p>Phase 0 moves the worklist's rubric parsing into a shared lib so evals import it, not a copy.</p></div>
+    <div class="card"><h3>Code checks the answers</h3><p>No model grading. Status, cited evidence and format are checked by plain JavaScript.</p></div>
+    <div class="card"><h3>Docs judge after the judgment checks</h3><p>Its inputs are about 10× bigger and need fixture repos with git history.</p></div>
+    <div class="card"><h3>Group candidates by what the model reads</h3><p>Doc lines first (just text snippets), then configs, scripts and tests.</p></div>
+    <div class="card"><h3>Agent level for 2 checks only</h3><p>Only sensitive-data care and MCP scoping need the model to search code itself.</p></div>
+    <div class="card"><h3>Two edge cases per check</h3><p>Inputs a real repo plausibly has, where the rubric's wording is stretched but still decides.</p></div>
+    <div class="card"><h3>CI on push to main, plus manual</h3><p>Only when the skill or evals change. Fork PRs never reach the credential.</p></div>
+  </div>
+
+  <h2>How one test runs</h2>
+  <div class="flow">
+    <div class="step"><b>Shipped files</b><ul><li>SKILL.md Step 3</li><li>the check's rubric</li></ul></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Tiny repo</b><ul><li>facts from the real scanner</li><li>its files</li></ul></div>
+    <div class="arrow">→</div>
+    <div class="step model"><b>Sonnet 5.5</b><ul><li>one call</li><li>cached</li></ul></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Answer</b><ul><li>status</li><li>evidence</li><li>remediation</li></ul></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Checks</b><ul><li>judgment: right status, right citation</li><li>format: short, no check IDs</li></ul></div>
+  </div>
+
+  <h2>Proof of concept: 7 cases, done in PR #102</h2>
+  <div class="cases">
+    <div class="case">A skill tied to the repo<span class="chip pass">Pass</span></div>
+    <div class="case">Only general-purpose skills<span class="chip partial">Partial</span></div>
+    <div class="case">Some skills are stubs<span class="chip partial">Partial</span></div>
+    <div class="case">Every skill is a stub<span class="chip fail">Fail</span></div>
+    <div class="case">No committed skills<span class="chip na">N/A</span></div>
+    <div class="case">React skill in a Go repo<span class="chip partial">Partial</span></div>
+    <div class="case">Flagged a stub, but isn't<span class="chip pass">Pass</span></div>
+  </div>
+  <div class="done-when">
+    <span>21 of 21 over 3 runs</span>
+    <span>cached re-run makes 0 calls</span>
+    <span>about $0.45 a run</span>
+    <span>runs locally; CI comes last</span>
+  </div>
+
+  <h2>Now: Phase 2, judgment from facts</h2>
+  <div class="cases">
+    <div class="case">AI code review<span class="chip count">4 cases</span></div>
+    <div class="case">Independent AI review<span class="chip count">7 cases</span></div>
+    <div class="case">Monorepo skill scoping<span class="chip count">7 cases</span></div>
+    <div class="case">Skills cover org knowledge<span class="chip count">+2 edge cases</span></div>
+  </div>
+  <div class="done-when">
+    <span>judgment 60 of 60 over 3 runs</span>
+    <span>every case gives the same status 3 of 3</span>
+    <span class="miss">format 57 of 60: evidence over 250 characters</span>
+    <span class="miss">not yet in a PR</span>
+  </div>
+
+  <h2>Parked</h2>
+  <div class="lists">
+    <div class="card"><h3>Skipped for now</h3><p>Rubric gaps, fixed later with <code>edit-checks</code>.</p><ul>
+      <li>Coding standards: no Pass/Fail rule</li>
+      <li>Monorepo skill scoping: no rule for zero skills</li>
+      <li>Architecture docs referenced: cites old check numbers</li>
+      <li>AI code review: no rule for an unknown tool with no answer</li>
+      <li>AI code review: partial coverage the repo shows (case removed)</li>
+      <li>Independent AI review: a Claude Code review in CI fails</li>
+      <li>Step 4: evidence quotes JSON field names, not plain words</li>
+    </ul></div>
+    <div class="card"><h3>Admin, before CI</h3><p>Setup someone with org access does.</p><ul>
+      <li>Federation rule for the evals workflow</li>
+      <li>An evals workspace with a spend limit</li>
+      <li>CI step that writes the OIDC token to a file</li>
+    </ul></div>
+    <div class="card question"><h3>Open question</h3><p>22 “final” checks sometimes ask the model to confirm. Fold those cases into phases 5 and 6, or give them their own phase?</p><ul>
+      <li>My pick: fold them in</li>
+      <li>About 45 more tests</li>
+    </ul></div>
+  </div>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+  const phases = [
+    { n: 0, name: "Shared rubric parser", sub: "move worklist parsing into lib", tag: "refactor", tests: "node", calls: 0, cost: 0, state: "done" },
+    { n: 1, name: "Proof of concept", sub: "skills cover org knowledge", tag: "unit", tests: 9, calls: 27, cost: 0.54, state: "done" },
+    { n: 2, name: "Judgment from facts", sub: "AI review, independent review, monorepo scoping", tag: "unit", tests: 18, calls: 54, cost: 1.08, state: "current" },
+    { n: 3, name: "Judgment from docs", sub: "human review, docs-match-code scoring", tag: "unit", tests: 9, calls: 27, cost: 0.54 },
+    { n: 4, name: "Docs judge", sub: "the JSON judge prompt, on built git repos", tag: "unit", tests: 6, calls: 18, cost: 0.72 },
+    { n: 5, name: "Candidates: doc lines", sub: "8 checks confirmed from briefing and docs", tag: "unit", tests: 32, calls: 96, cost: 1.92 },
+    { n: 6, name: "Candidates: configs & files", sub: "12 checks confirmed from configs, scripts, tests", tag: "unit", tests: 48, calls: 144, cost: 2.88 },
+    { n: 7, name: "Agent level", sub: "sensitive data, MCP scoping, judge end to end", tag: "agent", tests: 10, calls: 30, cost: 9.0 },
+    { n: 8, name: "CI", sub: "push to main and manual runs", tag: "CI", tests: "all", calls: null, cost: null },
+  ];
+  const max = Math.max(...phases.map(p => p.cost ?? 0));
+  const roadmap = document.getElementById("roadmap");
+  const tip = document.getElementById("tip");
+  for (const p of phases) {
+    const row = document.createElement("div");
+    row.className = "phase" + (p.state ? ` ${p.state}` : "");
+    const pct = p.cost ? (p.cost / max) * 100 : 0;
+    const val = p.cost == null ? "changed only" : p.cost === 0 ? "free" : "$" + p.cost.toFixed(2);
+    row.innerHTML = `
+      <div class="num">${p.state === "done" ? "✓" : p.n}</div>
+      <div class="name">${p.name} <span class="tag">${p.tag}</span><small>${p.sub}</small></div>
+      <div class="tests">${p.tests}${typeof p.tests === "number" ? " tests" : ""}</div>
+      <div class="bar"><div class="bar-track">${pct ? `<div class="bar-fill" style="width:${pct}%"></div>` : ""}</div><span class="bar-val">${val}</span></div>`;
+    const detail = p.calls ? `Phase ${p.n}${p.state ? ` (${p.state})` : ""} · ${p.tests} tests · ${p.calls} calls · ≈ ${val}` : `Phase ${p.n} · ${p.name}`;
+    row.addEventListener("mousemove", e => {
+      tip.textContent = detail;
+      tip.style.left = e.clientX + 14 + "px";
+      tip.style.top = e.clientY + 14 + "px";
+      tip.style.opacity = 1;
+    });
+    row.addEventListener("mouseleave", () => { tip.style.opacity = 0; });
+    roadmap.appendChild(row);
+  }
+</script>
+</body>
+</html>
