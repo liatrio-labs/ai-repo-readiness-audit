@@ -17,13 +17,13 @@
     "postprompt-eval:repeat": "node evals/summarize.mjs evals/results/latest.json"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.18.0",
+    "@anthropic-ai/sdk": "^1.22.0",
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.15.0",
-    "knip": "^6.48.0",
+    "eslint": "^10.17.0",
+    "knip": "^6.56.2",
     "markdownlint-cli2": "^0.24.2",
-    "prettier": "^3.10.1",
-    "promptfoo": "^0.127.0"
+    "prettier": "^3.10.3",
+    "promptfoo": "^0.128.0"
   },
   "overrides": {
     "re2js": "^2.8.7",
